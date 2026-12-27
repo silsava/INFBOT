@@ -2,8 +2,6 @@
  * Translate Command - Translate text to different languages
  */
 
-const fetch = require('node-fetch');
-
 module.exports = {
   name: 'translate',
   aliases: ['trt', 'tr'],

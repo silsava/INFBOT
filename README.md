@@ -10,7 +10,7 @@
 
 ## Getting started
 
-Requires Node.js 20 or newer.
+Requires Node.js 22 or newer.
 
 ```sh
 npm install
