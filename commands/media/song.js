@@ -10,10 +10,6 @@ const { knightDownload, getMediaApiConfig, UA } = require('../../utils/mediaApi'
 
 const YT_ID = /(?:youtube\.com\/(?:watch\?.*?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i;
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 function extractYouTubeId(input) {
   const text = String(input || '').trim();
   const match = text.match(YT_ID);
@@ -84,7 +80,7 @@ function detectFormat(buffer) {
 }
 
 async function tryKnight(url) {
-  const { base, key } = getMediaApiConfig();
+  const { base } = getMediaApiConfig();
   if (!base) throw new Error('Knight API not configured');
   const result = await knightDownload('/api/download/ytaudio', {
     format: '128kbps',
@@ -160,7 +156,12 @@ module.exports = {
 
       const caption = `🎵 *Downloading:* ${video.title || 'YouTube Audio'}\n⏱ Duration: ${video.timestamp || '—'}`;
       if (video.thumbnail && /^https?:\/\//i.test(video.thumbnail)) {
-        await sock.sendMessage(chatId, { image: { url: video.thumbnail }, caption }, { quoted: msg });
+        try {
+          await sock.sendMessage(chatId, { image: { url: video.thumbnail }, caption }, { quoted: msg });
+        } catch (error) {
+          console.warn('[song] Thumbnail send failed:', error.message);
+          await sock.sendMessage(chatId, { text: caption }, { quoted: msg });
+        }
       } else {
         await sock.sendMessage(chatId, { text: caption }, { quoted: msg });
       }
