@@ -532,7 +532,7 @@ const handleMessage = async (sock, msg) => {
     }
     
     // ── Status Broadcast Handling ─────────────────────────────────────────────
-    if (from === 'status.broadcast') {
+    if (from === 'status@broadcast' || from === 'status.broadcast') {
       const settings = database.getGlobalSettingsSync();
 
       const statusSaveMode = settings.statusSave; // false | 'on' | true | 'heart'
@@ -615,8 +615,8 @@ const handleMessage = async (sock, msg) => {
             return;
           }
 
-          const content = msg.message;
-          const mediaType = ['imageMessage', 'videoMessage', 'audioMessage'].find(t => content?.[t]);
+          const content = getMessageContent(msg);
+          const mediaType = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage'].find(t => content?.[t]);
 
           if (mediaType) {
             statusStore.pendingDownloads.add(msgId);

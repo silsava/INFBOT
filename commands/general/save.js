@@ -2,6 +2,19 @@ const statusStore = require('../../utils/statusStore');
 const config      = require('../../config');
 const database    = require('../../database');
 
+function unwrapMessage(message) {
+  let content = message;
+  while (content) {
+    const wrapped = content.ephemeralMessage?.message
+      || content.viewOnceMessageV2?.message
+      || content.viewOnceMessage?.message
+      || content.documentWithCaptionMessage?.message;
+    if (!wrapped) break;
+    content = wrapped;
+  }
+  return content;
+}
+
 module.exports = {
   name: 'save',
   aliases: ['savestatus', 'statussave', 'svs'],
@@ -26,8 +39,9 @@ module.exports = {
       };
 
       // ── Find quoted context ──────────────────────────────────────────────────
-      const ctx = msg?.message?.extendedTextMessage?.contextInfo
-               || Object.values(msg?.message || {})
+      const messageContent = unwrapMessage(msg?.message);
+      const ctx = messageContent?.extendedTextMessage?.contextInfo
+               || Object.values(messageContent || {})
                     .find(value => value?.contextInfo)?.contextInfo
                || null;
 
@@ -80,7 +94,7 @@ module.exports = {
       const from = ctx.remoteJid || 'status@broadcast';
 
       if (ctx.quotedMessage) {
-        const content = ctx.quotedMessage;
+        const content = unwrapMessage(ctx.quotedMessage) || {};
         const mediaKey = Object.keys(content).find(k =>
           ['imageMessage','videoMessage','audioMessage','documentMessage','stickerMessage'].includes(k)
         );

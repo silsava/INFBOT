@@ -26,19 +26,6 @@ global.movieDownloadQueue = global.movieDownloadQueue || [];
 const LOGO_URL = "https://files.catbox.moe/2jt3ln.png";
 const BASE_URL = "https://sinhalasub.lk";
 const DOWNLOAD_HIGH_WATER_MARK = 2 * 1024 * 1024;
-
-// Only codetabs reliably bypasses sinhalasub.lk's Cloudflare protection
-const PROXY_POOL = [
-  { build: url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}` },
-  { build: url => `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(url)}` }, // alternate path
-  { build: url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}` },
-];
-// Track per-proxy cooldown timestamps (ms) so we skip recently-429'd ones
-const proxyCooldown = new Array(PROXY_POOL.length).fill(0);
-
-// In-memory cache to avoid hammering the proxy with the same URL twice
-const proxyCache = new Map(); // url → { data, expiry }
-const PROXY_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 const MAX_MOVIE_DOWNLOADS = Math.max(1, Number(process.env.MAX_MOVIE_DOWNLOADS) || 1);
 const MOVIE_UPLOAD_MAX_MB = Math.max(10, Number(process.env.MOVIE_UPLOAD_MAX_MB) || 64);
 const MOVIE_UPLOAD_MAX_BYTES = MOVIE_UPLOAD_MAX_MB * 1024 * 1024;
@@ -51,88 +38,16 @@ const downloadHttpsAgent = new https.Agent({ keepAlive: true, maxSockets: 8 });
 const QUALITY_ORDER = { "1080p": 3, "720p": 2, "480p": 1 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-const PROXY_COOLDOWN_MS = 90 * 1000; // skip a proxy for 90s after a 429/403
-
-async function proxyFetch(url, retries = 3) {
-  // Return cached result if still fresh
-  const cached = proxyCache.get(url);
-  if (cached && Date.now() < cached.expiry) {
-    return cached.response;
-  }
-
-  let lastError;
-  const now = () => Date.now();
-  let realAttempts = 0;
-  let proxySkips = 0;
-
-  while (realAttempts < retries) {
-    // Pick the first proxy not currently in cooldown
-    let proxyIndex = proxyCooldown.findIndex(until => now() >= until);
-    if (proxyIndex === -1) {
-      // All in cooldown — wait for the soonest to recover then retry
-      proxyIndex = proxyCooldown.indexOf(Math.min(...proxyCooldown));
-      const wait = Math.max(0, proxyCooldown[proxyIndex] - now());
-      console.warn(`All proxies cooling down — waiting ${Math.ceil(wait / 1000)}s...`);
-      await new Promise(r => setTimeout(r, wait));
-    }
-
-    const proxy = PROXY_POOL[proxyIndex];
-    try {
-      const response = await axios.get(proxy.build(url), {
-        timeout: 30000,
-        maxRedirects: 5,
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "Accept-Language": "en-US,en;q=0.9"
-        },
-        validateStatus: s => true, // handle all statuses manually
-        decompress: true
-      });
-
-      if (response.status === 429 || response.status === 403) {
-        // Rate-limited or blocked — cool this proxy down and try next without spending a real attempt
-        proxyCooldown[proxyIndex] = now() + PROXY_COOLDOWN_MS;
-        console.warn(`Proxy #${proxyIndex} returned ${response.status} — cooling down ${PROXY_COOLDOWN_MS / 1000}s`);
-        lastError = new Error(`Proxy returned ${response.status} — try again in a moment.`);
-        proxySkips++;
-        if (proxySkips > PROXY_POOL.length) {
-          realAttempts++; // avoid infinite loop if all proxies are blocked
-          proxySkips = 0;
-        }
-        continue;
-      }
-
-      if (response.status >= 400) {
-        throw new Error(`Proxy returned HTTP ${response.status}`);
-      }
-
-      // Cache the successful response
-      proxyCache.set(url, { response, expiry: now() + PROXY_CACHE_TTL });
-      return response;
-    } catch (err) {
-      lastError = err;
-      realAttempts++;
-      if (realAttempts < retries) {
-        await new Promise(r => setTimeout(r, 2000 * realAttempts));
-      }
-    }
-  }
-  throw lastError;
-}
-
 async function fetchMoviePage(url) {
-  try {
-    const response = await proxyFetch(url, 2);
-    if (response?.data && !/cloudflare|cf-ray|just a moment/i.test(String(response.data).slice(0, 5000))) {
-      return response;
-    }
-  } catch (_) {}
+  const target = new URL(url, BASE_URL);
+  if (target.origin !== BASE_URL) {
+    throw new Error("Only Sinhalasub pages can be fetched");
+  }
 
-  const response = await axios.get(url, {
+  const response = await axios.get(target.toString(), {
     timeout: 30000,
-    maxRedirects: 5,
-    validateStatus: status => status >= 200 && status < 400,
+    maxRedirects: 0,
+    validateStatus: status => status >= 200 && status < 300,
     headers: {
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
       "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
@@ -152,10 +67,9 @@ function normalizeQuality(text) {
   return text;
 }
 
-function getDirectPixeldrainUrl(url) {
-  const match = String(url || "").match(/pixeldrain\.com\/(?:u|l)\/([a-zA-Z0-9_-]+)/);
-  if (!match) return null;
-  return `https://pixeldrain.com/api/file/${match[1]}?download`;
+function buildMovieSearchUrl(query) {
+  const slug = String(query || "").trim().split(/\s+/).filter(Boolean).map(encodeURIComponent).join("+");
+  return `${BASE_URL}/search/${slug}/`;
 }
 
 function formatBytes(bytes) {
@@ -494,7 +408,7 @@ async function sendLiveProgress(sock, chatId, quoted, initialState) {
 
 // ─── Scrapers ─────────────────────────────────────────────────────────────────
 async function searchMovies(query) {
-  const url = `${BASE_URL}/?s=${encodeURIComponent(query)}&post_type=movies`;
+  const url = buildMovieSearchUrl(query);
   let data;
   try {
     const res = await fetchMoviePage(url);
@@ -505,19 +419,51 @@ async function searchMovies(query) {
   const $ = cheerio.load(data);
   const results = [];
   const addResult = (a) => {
-    let href = $(a).attr("href");
-    const title = $(a).attr("title") || $(a).find("img").attr("alt") || $(a).text().trim();
-    if (!href || !title) return;
-    try { href = new URL(href, BASE_URL).toString(); } catch (_) { return; }
-    if (!/^https?:\/\//i.test(href) || results.some(result => result.movieUrl === href)) return;
-    results.push({ id: results.length + 1, title: title.replace(/\s+/g, " ").trim(), movieUrl: href });
+    const href = $(a).attr("href");
+    if (!href) return;
+
+    let movieUrl;
+    try {
+      movieUrl = new URL(href, BASE_URL);
+    } catch (_) {
+      return;
+    }
+    if (movieUrl.origin !== BASE_URL || !/^\/movies?\//i.test(movieUrl.pathname)) return;
+
+    const card = $(a).closest("article, .movie-item, .item, .result");
+    const image = $(a).find("img").first();
+    const title = $(a).attr("title")
+      || image.attr("alt")
+      || card.find("h2, h3, .title, .name").first().text().trim()
+      || $(a).text().trim();
+    if (!title || results.some(result => result.movieUrl === movieUrl.toString())) return;
+
+    const cardText = card.text() || $(a).parent().text();
+    const year = cardText.match(/\b(?:19|20)\d{2}\b/)?.[0] || "";
+    const thumbnail = image.attr("data-src")
+      || image.attr("data-lazy-src")
+      || image.attr("src")
+      || "";
+    let poster = thumbnail;
+    try {
+      if (poster) poster = new URL(poster, BASE_URL).toString();
+    } catch (_) {
+      poster = "";
+    }
+
+    results.push({
+      id: results.length + 1,
+      title: title.replace(/\s+/g, " ").trim(),
+      year,
+      thumbnail: poster,
+      movieUrl: movieUrl.toString()
+    });
   };
 
-  $(".display-item .item-box a[href], .item-box a[href], article a[href]").slice(0, 30).each((_, el) => addResult(el));
+  $("#search-results a[href], .search-results a[href], .movie-item a[href], .result a[href], article a[href]").slice(0, 30).each((_, el) => addResult(el));
   if (!results.length) {
     $("a[href]").each((_, el) => {
-      const href = $(el).attr("href") || "";
-      if (/\/(?:movie|movies|download)\//i.test(href) || /sinhalasub\.lk/i.test(href)) addResult(el);
+      addResult(el);
     });
   }
   return results;
@@ -536,6 +482,7 @@ async function getMovieMetadata(movieUrl) {
     $(".info-details .details-title h3").first().text().trim() ||
     $("h1").first().text().trim() ||
     $("title").text().split(/[|–-]/)[0].trim();
+  const year = $(".year, .release-year, [itemprop='datePublished']").first().text().match(/\b(?:19|20)\d{2}\b/)?.[0] || "";
   const imdb = $(".info-details .data-imdb").text().replace("IMDb:", "").trim() || "N/A";
   const duration =
     $(".info-details .data-views[itemprop='duration']").text().trim() ||
@@ -555,10 +502,10 @@ async function getMovieMetadata(movieUrl) {
     if (txt.includes("Language:")) language = strong.next().text().trim() || "N/A";
     if (txt.includes("Director:")) directors = $(el).find("a").map((j, a) => $(a).text().trim()).get();
   });
-  return { title, imdb, duration, genres, directors, language, thumbnail };
+  return { title, year, imdb, duration, genres, directors, language, thumbnail };
 }
 
-async function getPixeldrainLinks(movieUrl) {
+async function getMovieDownloadLinks(movieUrl) {
   let data;
   try {
     const res = await fetchMoviePage(movieUrl);
@@ -567,49 +514,43 @@ async function getPixeldrainLinks(movieUrl) {
     throw new Error(`Failed to load download page. (${err.message})`);
   }
   const $ = cheerio.load(data);
-  const rows = [];
-  $(".link-pixeldrain tbody tr, table tbody tr").each((i, row) => {
-    const pageLink = $(row).find(".link-opt a").attr("href");
-    const quality = $(row).find(".quality").text().trim();
-    const size =
-      $(row).find("td:nth-child(3) span").text().trim() ||
-      $(row).find("td").last().text().trim();
-    if (pageLink && (/pixeldrain/i.test($(row).text()) || /pixeldrain/i.test(pageLink))) {
-      rows.push({ pageLink, quality: quality || "Unknown", size: size || "Unknown" });
-    }
-  });
+  const options = [];
+  $("#links.content-links.zm-links .zm-link-row, #links .zm-link-row").each((_, row) => {
+    const element = $(row);
+    const sourcePath = element.find(".zm-dl-btn").first().attr("href");
+    if (!sourcePath) return;
 
-  if (!rows.length) {
-    $('a[href]').each((_, el) => {
-      const pageLink = $(el).attr("href");
-      if (pageLink && /pixeldrain/i.test(pageLink)) {
-        rows.push({ pageLink, quality: "Unknown", size: "Unknown" });
+    let sourcePage;
+    try {
+      sourcePage = new URL(sourcePath, BASE_URL);
+    } catch (_) {
+      return;
+    }
+    if (sourcePage.origin !== BASE_URL || !/^\/links\//i.test(sourcePage.pathname)) return;
+
+    let server = "Unknown";
+    element.parents("[class]").each((__, parent) => {
+      const classes = String($(parent).attr("class") || "");
+      const serverMatch = classes.match(/(?:^|\s)link-([a-zA-Z0-9_-]+)/);
+      if (serverMatch) {
+        server = serverMatch[1];
+        return false;
       }
     });
-  }
 
-  const directLinks = [];
-  for (const row of rows) {
-    try {
-      let pageLink = row.pageLink;
-      try { pageLink = new URL(pageLink, BASE_URL).toString(); } catch (_) {}
-      const { data: linkData } = await fetchMoviePage(pageLink);
-      const $l = cheerio.load(linkData);
-      const pdUrl = $l('a[href*="pixeldrain.com"]').attr("href");
-      if (pdUrl) {
-        directLinks.push({
-          link: pdUrl,
-          quality: normalizeQuality(row.quality),
-          size: row.size
-        });
-      }
-    } catch (e) { continue; }
-  }
+    const quality = element.find(".zm-q").first().text().trim() || "Unknown";
+    const size = element.find(".zm-m-size").first().text().trim() || "Unknown";
+    options.push({
+      server,
+      quality: normalizeQuality(quality),
+      size,
+      sourcePage: sourcePage.toString()
+    });
+  });
 
-  // Sort by quality: best quality first
-  directLinks.sort((a, b) => (QUALITY_ORDER[b.quality] || 0) - (QUALITY_ORDER[a.quality] || 0));
-
-  return directLinks;
+  return options.sort(
+    (a, b) => (QUALITY_ORDER[b.quality] || 0) - (QUALITY_ORDER[a.quality] || 0)
+  );
 }
 
 // ─── Step 1: Search ───────────────────────────────────────────────────────────
@@ -617,7 +558,7 @@ cmd({
   pattern: "movie",
   alias: ["sinhalasub", "films", "mv", "film"],
   react: "🎬",
-  desc: "Search and Download movies from Sinhalasub.lk",
+  desc: "Search movies and list Sinhalasub link pages",
   category: "download",
   filename: __filename
 }, async (ranuxPro, mek, m, { from, q, sender, reply }) => {
@@ -655,7 +596,7 @@ cmd({
       `╰─────────────────────────╯`;
 
     const movieButtons = searchResults.map((movie, i) =>
-      btn(`mv_select_${i + 1}`, `🎬 ${movie.title}`)
+      btn(`mv_select_${i + 1}`, `🎬 ${movie.title}${movie.year ? ` (${movie.year})` : ""}`)
     );
 
     await sendBtn(ranuxPro, from, {
@@ -713,31 +654,34 @@ cmd({
     const metadata = await getMovieMetadata(selected.movieUrl);
 
     const title = metadata.title || selected.title;
+    const year = metadata.year || selected.year || "N/A";
+    const thumbnail = metadata.thumbnail || selected.thumbnail;
     const metaMsg =
       `╭─────────────────────────╮\n` +
       `│  🎬 *${title}*\n` +
       `│\n` +
+      `│  📅 Year: ${year}\n` +
       `│  ⭐ IMDb: ${metadata.imdb}\n` +
       `│  🕒 ${metadata.duration}\n` +
       `│  🎭 ${metadata.genres.join(", ") || "N/A"}\n` +
       `│  🌐 ${metadata.language || "N/A"}\n` +
       (metadata.directors.length ? `│  🎥 ${metadata.directors.join(", ")}\n` : "") +
+      `│  🔗 Source: ${selected.movieUrl}\n` +
       `│\n` +
       `│  ⏳ Loading download options...\n` +
       `╰─────────────────────────╯`;
 
-    if (metadata.thumbnail) {
-      await ranuxPro.sendMessage(from, { image: { url: metadata.thumbnail }, caption: metaMsg }, { quoted: mek });
+    if (thumbnail) {
+      await ranuxPro.sendMessage(from, { image: { url: thumbnail }, caption: metaMsg }, { quoted: mek });
     } else {
       await ranuxPro.sendMessage(from, { text: metaMsg }, { quoted: mek });
     }
 
-    const downloadLinks = await getPixeldrainLinks(selected.movieUrl);
+    const downloadLinks = await getMovieDownloadLinks(selected.movieUrl);
     if (!downloadLinks.length) {
       return reply(
-        `❌ *No download links found for this movie.*\n\n` +
-        `The movie site may not have upload links yet.\n` +
-        `Try a different movie or search again later.`
+        `ℹ️ *No server options were present in the page HTML.*\n\n` +
+        `This page may load its options dynamically. Open the source page to view it:\n${selected.movieUrl}`
       );
     }
 
@@ -749,16 +693,16 @@ cmd({
 
     const qualityText =
       `╭─────────────────────────╮\n` +
-      `│  📥 *Choose Quality*\n` +
+      `│  🔗 *Choose a Server Link*\n` +
       `│\n` +
       `│  🎬 ${title}\n` +
       `│  ${downloadLinks.length} option(s) — best quality first\n` +
       `│\n` +
-      `│  👇 Tap to start download\n` +
+      `│  👇 Tap to view the site's link page\n` +
       `╰─────────────────────────╯`;
 
     const qualityButtons = downloadLinks.map((d, i) =>
-      btn(`mv_dl_${i + 1}`, `📥 ${d.quality}  •  ${d.size}`)
+      btn(`mv_dl_${i + 1}`, `🔗 ${d.server} • ${d.quality} • ${d.size}`)
     );
 
     await sendBtn(ranuxPro, from, {
@@ -932,7 +876,7 @@ function processMovieQueue() {
   }
 }
 
-// ─── Step 3: Download (button tap mv_dl_N) ────────────────────────────────────
+// ─── Step 3: Show source page (button tap mv_dl_N) ────────────────────────────
 cmd({
   filter: (body, { sender }) =>
     global.pendingMovie[sender] &&
@@ -948,49 +892,15 @@ cmd({
   }
 
   const selectedLink = movie.downloadLinks[index];
+
   delete global.pendingMovie[sender];
 
-  const directUrl = getDirectPixeldrainUrl(selectedLink.link);
-  if (!directUrl) return reply("❌ Download link not available. Please try a different quality.");
-
-  const caption =
-    `╭─────────────────────────╮\n` +
-    `│  ✅ *Movie Ready!*\n` +
-    `│\n` +
-    `│  🎬 ${movie.metadata.title}\n` +
-    `│  📊 ${selectedLink.quality}  •  ${selectedLink.size}\n` +
-    `│\n` +
-    `│  🍿 Enjoy watching!\n` +
-    `╰─────────────────────────╯`;
-
-  const fileName = `${movie.metadata.title.substring(0, 50)} - ${selectedLink.quality}.mp4`
-    .replace(/[^\w\s.-]/gi, "");
-
-  const task = { sock: ranuxPro, from, mek, sender, directUrl, selectedLink, movie, caption, fileName };
-
-  // If a slot is free, start immediately
-  if (global.activeMovieDownloads.size < MAX_MOVIE_DOWNLOADS) {
-    executeMovieDownload(task);
-    return;
-  }
-
-  // Otherwise, queue the request and show position
-  global.movieDownloadQueue.push(task);
-  const queuePos = global.movieDownloadQueue.length;
-  const activeCount = global.activeMovieDownloads.size;
-
-  await reply(
-    `╭─────────────────────────╮\n` +
-    `│  📋 *Added to Queue*\n` +
-    `│\n` +
-    `│  🎬 ${movie.metadata.title}\n` +
-    `│  📊 ${selectedLink.quality}  •  ${selectedLink.size}\n` +
-    `│\n` +
-    `│  🔢 Queue position: *#${queuePos}*\n` +
-    `│  ⚙️ Active downloads: ${activeCount}/${MAX_MOVIE_DOWNLOADS}\n` +
-    `│\n` +
-    `│  ⏳ You'll be notified when it's your turn.\n` +
-    `╰─────────────────────────╯`
+  return reply(
+    `🔗 *${movie.metadata.title}*\n` +
+    `🖥️ Server: ${selectedLink.server}\n` +
+    `🎞 Quality: ${selectedLink.quality}\n` +
+    `💾 Size: ${selectedLink.size}\n\n` +
+    `Source page:\n${selectedLink.sourcePage}`
   );
 });
 
