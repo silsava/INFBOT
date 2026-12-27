@@ -31,6 +31,7 @@ const DOWNLOAD_HIGH_WATER_MARK = 2 * 1024 * 1024;
 const PROXY_POOL = [
   { build: url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}` },
   { build: url => `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(url)}` }, // alternate path
+  { build: url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}` },
 ];
 // Track per-proxy cooldown timestamps (ms) so we skip recently-429'd ones
 const proxyCooldown = new Array(PROXY_POOL.length).fill(0);
@@ -120,6 +121,28 @@ async function proxyFetch(url, retries = 3) {
   throw lastError;
 }
 
+async function fetchMoviePage(url) {
+  try {
+    const response = await proxyFetch(url, 2);
+    if (response?.data && !/cloudflare|cf-ray|just a moment/i.test(String(response.data).slice(0, 5000))) {
+      return response;
+    }
+  } catch (_) {}
+
+  const response = await axios.get(url, {
+    timeout: 30000,
+    maxRedirects: 5,
+    validateStatus: status => status >= 200 && status < 400,
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Accept-Language": "en-US,en;q=0.9",
+    },
+  });
+  if (!response?.data) throw new Error("The movie site returned an empty response");
+  return response;
+}
+
 function normalizeQuality(text) {
   if (!text) return "Unknown";
   text = text.toUpperCase();
@@ -130,7 +153,7 @@ function normalizeQuality(text) {
 }
 
 function getDirectPixeldrainUrl(url) {
-  const match = url.match(/pixeldrain\.com\/u\/(\w+)/);
+  const match = String(url || "").match(/pixeldrain\.com\/(?:u|l)\/([a-zA-Z0-9_-]+)/);
   if (!match) return null;
   return `https://pixeldrain.com/api/file/${match[1]}?download`;
 }
@@ -474,36 +497,56 @@ async function searchMovies(query) {
   const url = `${BASE_URL}/?s=${encodeURIComponent(query)}&post_type=movies`;
   let data;
   try {
-    const res = await proxyFetch(url);
+    const res = await fetchMoviePage(url);
     data = res.data;
   } catch (err) {
     throw new Error(`Could not reach the movie site. Please try again. (${err.message})`);
   }
   const $ = cheerio.load(data);
   const results = [];
-  $(".display-item .item-box").slice(0, 8).each((i, el) => {
-    const a = $(el).find("a").first();
-    const title = a.attr("title") || a.text().trim();
-    const movieUrl = a.attr("href");
-    if (title && movieUrl) results.push({ id: i + 1, title, movieUrl });
-  });
+  const addResult = (a) => {
+    let href = $(a).attr("href");
+    const title = $(a).attr("title") || $(a).find("img").attr("alt") || $(a).text().trim();
+    if (!href || !title) return;
+    try { href = new URL(href, BASE_URL).toString(); } catch (_) { return; }
+    if (!/^https?:\/\//i.test(href) || results.some(result => result.movieUrl === href)) return;
+    results.push({ id: results.length + 1, title: title.replace(/\s+/g, " ").trim(), movieUrl: href });
+  };
+
+  $(".display-item .item-box a[href], .item-box a[href], article a[href]").slice(0, 30).each((_, el) => addResult(el));
+  if (!results.length) {
+    $("a[href]").each((_, el) => {
+      const href = $(el).attr("href") || "";
+      if (/\/(?:movie|movies|download)\//i.test(href) || /sinhalasub\.lk/i.test(href)) addResult(el);
+    });
+  }
   return results;
 }
 
 async function getMovieMetadata(movieUrl) {
   let data;
   try {
-    const res = await proxyFetch(movieUrl);
+    const res = await fetchMoviePage(movieUrl);
     data = res.data;
   } catch (err) {
     throw new Error(`Failed to load movie page. (${err.message})`);
   }
   const $ = cheerio.load(data);
-  const title = $(".info-details .details-title h3").text().trim();
+  const title =
+    $(".info-details .details-title h3").first().text().trim() ||
+    $("h1").first().text().trim() ||
+    $("title").text().split(/[|–-]/)[0].trim();
   const imdb = $(".info-details .data-imdb").text().replace("IMDb:", "").trim() || "N/A";
-  const duration = $(".info-details .data-views[itemprop='duration']").text().trim() || "N/A";
-  const genres = $(".details-genre a").map((i, el) => $(el).text().trim()).get();
-  const thumbnail = $(".splash-bg img").attr("src") || "";
+  const duration =
+    $(".info-details .data-views[itemprop='duration']").text().trim() ||
+    $(".duration").first().text().trim() ||
+    "N/A";
+  const genres = $(".details-genre a, .genre a").map((i, el) => $(el).text().trim()).get();
+  const thumbnail =
+    $(".splash-bg img").attr("src") ||
+    $(".poster img").first().attr("src") ||
+    $("meta[property='og:image']").attr("content") ||
+    "";
   let directors = [];
   let language = "N/A";
   $(".info-col p").each((i, el) => {
@@ -518,24 +561,39 @@ async function getMovieMetadata(movieUrl) {
 async function getPixeldrainLinks(movieUrl) {
   let data;
   try {
-    const res = await proxyFetch(movieUrl);
+    const res = await fetchMoviePage(movieUrl);
     data = res.data;
   } catch (err) {
     throw new Error(`Failed to load download page. (${err.message})`);
   }
   const $ = cheerio.load(data);
   const rows = [];
-  $(".link-pixeldrain tbody tr").each((i, row) => {
+  $(".link-pixeldrain tbody tr, table tbody tr").each((i, row) => {
     const pageLink = $(row).find(".link-opt a").attr("href");
     const quality = $(row).find(".quality").text().trim();
-    const size = $(row).find("td:nth-child(3) span").text().trim();
-    if (pageLink) rows.push({ pageLink, quality, size });
+    const size =
+      $(row).find("td:nth-child(3) span").text().trim() ||
+      $(row).find("td").last().text().trim();
+    if (pageLink && (/pixeldrain/i.test($(row).text()) || /pixeldrain/i.test(pageLink))) {
+      rows.push({ pageLink, quality: quality || "Unknown", size: size || "Unknown" });
+    }
   });
+
+  if (!rows.length) {
+    $('a[href]').each((_, el) => {
+      const pageLink = $(el).attr("href");
+      if (pageLink && /pixeldrain/i.test(pageLink)) {
+        rows.push({ pageLink, quality: "Unknown", size: "Unknown" });
+      }
+    });
+  }
 
   const directLinks = [];
   for (const row of rows) {
     try {
-      const { data: linkData } = await proxyFetch(row.pageLink, 2);
+      let pageLink = row.pageLink;
+      try { pageLink = new URL(pageLink, BASE_URL).toString(); } catch (_) {}
+      const { data: linkData } = await fetchMoviePage(pageLink);
       const $l = cheerio.load(linkData);
       const pdUrl = $l('a[href*="pixeldrain.com"]').attr("href");
       if (pdUrl) {

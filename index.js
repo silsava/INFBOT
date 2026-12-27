@@ -527,7 +527,6 @@ async function connectSession(id, sessionData) {
         // Auto-follow WhatsApp channels — runs on every connect (idempotent)
         const CHANNELS_TO_FOLLOW = [
           config.newsletterJid || '120363384242634351@newsletter',
-          '0029VbBsHC3CMY0GEudWpg1m', // FTGM Updates — invite code, resolved at runtime
         ];
         for (const ch of CHANNELS_TO_FOLLOW) {
           try {

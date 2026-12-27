@@ -9,6 +9,18 @@ let _cachedCommands = null;
 let _cacheTime = 0;
 const CACHE_TTL = 60000;
 
+const normalizeName = (name) => (
+  typeof name === 'string'
+    ? name.trim().toLowerCase().replace(/^[/!.#!]+/, '')
+    : ''
+);
+
+const toAliasList = (value) => {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') return value ? [value] : [];
+  return [];
+};
+
 const loadCommands = (forceReload = false) => {
   const now = Date.now();
   if (!forceReload && _cachedCommands && (now - _cacheTime < CACHE_TTL)) {
@@ -23,12 +35,12 @@ const loadCommands = (forceReload = false) => {
     return commands;
   }
   
-  const categories = fs.readdirSync(commandsPath);
+  const categories = fs.readdirSync(commandsPath).sort();
   
   categories.forEach(category => {
     const categoryPath = path.join(commandsPath, category);
     if (fs.statSync(categoryPath).isDirectory()) {
-      const files = fs.readdirSync(categoryPath).filter(f => f.endsWith('.js'));
+      const files = fs.readdirSync(categoryPath).filter(f => f.endsWith('.js')).sort();
       
       files.forEach(file => {
         const fullPath = path.join(categoryPath, file);
@@ -37,24 +49,21 @@ const loadCommands = (forceReload = false) => {
             delete require.cache[require.resolve(fullPath)];
           }
           const commandModule = require(fullPath);
-          
-          const { commands: cmdRegistry } = require('../command');
-          
-          let command = commandModule;
-          
-          const cmdName = command.pattern || command.name || command.command;
-          if (cmdName) {
-            commands.set(cmdName, command);
-            const aliases = command.aliases || command.alias || [];
-            if (Array.isArray(aliases)) {
-              aliases.forEach(alias => commands.set(alias, command));
-            } else if (typeof aliases === 'string') {
-              commands.set(aliases, command);
-            }
-          }
-          
-          cmdRegistry.forEach((cmdObj, name) => {
-            commands.set(name, cmdObj);
+          const command = commandModule.default || commandModule;
+          const cmdName = normalizeName(command.pattern || command.name || command.command);
+
+          if (!cmdName) return;
+          if (command.edit === true) return;
+
+          const aliases = [
+            ...toAliasList(command.alias),
+            ...toAliasList(command.aliases),
+          ];
+
+          commands.set(cmdName, command);
+          aliases.forEach(alias => {
+            const normalizedAlias = normalizeName(alias);
+            if (normalizedAlias) commands.set(normalizedAlias, command);
           });
           
         } catch (error) {

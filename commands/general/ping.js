@@ -44,7 +44,7 @@ module.exports = {
 ┃ 📦 Heap     : ${heapUsed}/${heapTotal} MB
 ┃ 🖥 OS       : ${os.platform()} ${os.arch()}
 ┃ 🟩 Node     : ${process.version}
-┃ 🏷 Version  : v2.0.0
+┃ 🏷 Version  : v${require('../../package.json').version}
 ╰━━━━━━━━━━━━━━━━━━━━⬣
 
 ✨ Everything working perfectly!

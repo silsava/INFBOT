@@ -2,7 +2,7 @@ const config  = require('../../config');
 const fs      = require('fs');
 const path    = require('path');
 const os      = require('os');
-const { sendBtn, btn, urlBtn, FTGM_CHANNEL_URL, NEW_CHANNEL_URL, FTGM_TOOLS_URL } = require('../../utils/sendBtn');
+const { sendBtn, btn } = require('../../utils/sendBtn');
 const { getLang, t } = require('../../utils/lang');
 
 function formatUptime(sec) {
@@ -23,38 +23,21 @@ function ramBar(usedMB, totalMB) {
 }
 
 /* =========================
-   BANNER  (ratio: new 5x, old 1x)
+   RANDOM MENU BANNER
 ========================= */
 function pickMenuImage() {
   const bannersDir  = path.join(__dirname, '../../utils/banners');
-  const newImageName = 'banner_new.jpg';
-  const fallback    = path.join(__dirname, '../../utils/bot_image.jpg');
-
   try {
-    if (fs.existsSync(bannersDir)) {
-      const allFiles = fs.readdirSync(bannersDir).filter(f => /\.(jpg|jpeg|png)$/i.test(f));
-      const newImage = path.join(bannersDir, newImageName);
-      const hasNew   = allFiles.includes(newImageName) && fs.existsSync(newImage);
-      const oldFiles = allFiles.filter(f => f !== newImageName);
-
-      if (hasNew && oldFiles.length > 0) {
-        // weighted pool: 5 slots for new, 1 slot for a random old image
-        const pool = [
-          ...Array(5).fill(newImage),
-          path.join(bannersDir, oldFiles[Math.floor(Math.random() * oldFiles.length)])
-        ];
-        return pool[Math.floor(Math.random() * pool.length)];
-      }
-
-      if (hasNew) return newImage;
-
-      if (oldFiles.length) {
-        return path.join(bannersDir, oldFiles[Math.floor(Math.random() * oldFiles.length)]);
-      }
-    }
+    const banners = [
+      'banner_neon_tech.png',
+      'banner_beyond_limits.png',
+      'banner_whatsapp_hub.png',
+    ].map(name => path.join(bannersDir, name))
+      .filter(file => fs.existsSync(file));
+    if (banners.length) return banners[Math.floor(Math.random() * banners.length)];
   } catch (_) {}
 
-  return fs.existsSync(fallback) ? fallback : null;
+  return null;
 }
 
 /* =========================
@@ -259,8 +242,6 @@ module.exports = {
         btn('adminmenu', '🛡️ Admin'),
         btn('toolsmenu', '🛠️ Tools'),
         btn('funmenu', '🎮 Fun'),
-        urlBtn('📢 Infinity Updates Channel', NEW_CHANNEL_URL),
-        urlBtn('💎 FTGM Hacks', FTGM_CHANNEL_URL),
       ],
       mentions: [sender],
     }, { quoted: msg });

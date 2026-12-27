@@ -15,6 +15,10 @@ module.exports = {
       const sender   = extra?.sender || msg?.key?.participant || chatId;
       const prefix   = sock?._customConfig?.settings?.prefix || config.prefix || '.';
       const settings = database.getGlobalSettings?.() || {};
+      const ownerNumbers = sock?._customConfig?.ownerNumber || config.ownerNumber || [];
+      const ownerNum = (Array.isArray(ownerNumbers) ? ownerNumbers[0] : ownerNumbers)
+        .toString().replace(/[^0-9]/g, '');
+      const ownerJid = ownerNum ? `${ownerNum}@s.whatsapp.net` : null;
 
       // Helper to silently delete the .save command message
       const deleteSaveMsg = async () => {
@@ -23,10 +27,8 @@ module.exports = {
 
       // ── Find quoted context ──────────────────────────────────────────────────
       const ctx = msg?.message?.extendedTextMessage?.contextInfo
-               || msg?.message?.imageMessage?.contextInfo
-               || msg?.message?.videoMessage?.contextInfo
-               || msg?.message?.audioMessage?.contextInfo
-               || msg?.message?.documentMessage?.contextInfo
+               || Object.values(msg?.message || {})
+                    .find(value => value?.contextInfo)?.contextInfo
                || null;
 
       if (!ctx) {
@@ -47,8 +49,6 @@ module.exports = {
       const cached = quotedId ? statusStore.getCache(quotedId) : null;
 
       if (cached) {
-        const ownerNum = (sock?._customConfig?.ownerNumber || config.ownerNumber?.[0] || '').replace(/[^0-9]/g, '');
-        const ownerJid = ownerNum + '@s.whatsapp.net';
         const senderNum = (cached.sender || statusSender).replace(/@s\.whatsapp\.net$/, '');
         const timeStr   = new Date(cached.ts).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
@@ -59,7 +59,8 @@ module.exports = {
           (cached.caption ? `💬 *Caption:* ${cached.caption}\n` : '') +
           `\n> ♾️ _Infinity MD — Saved by ${sender.split('@')[0]}_`;
 
-        const mediaType = cached.mediaType?.replace('Message', '') || 'image';
+        const mediaType = cached.mediaType?.replace(/Message$/, '') || 'image';
+        if (!ownerJid) return sock.sendMessage(chatId, { text: '❌ Owner number is not configured.' }, { quoted: msg });
 
         await sock.sendMessage(ownerJid, {
           [mediaType]: cached.buffer,
@@ -98,8 +99,7 @@ module.exports = {
             const mediaType = mediaKey.replace('Message', '');
             const senderNum = statusSender.replace(/@s\.whatsapp\.net$/, '');
 
-            const ownerNum = (sock?._customConfig?.ownerNumber || config.ownerNumber?.[0] || '').replace(/[^0-9]/g, '');
-            const ownerJid = ownerNum + '@s.whatsapp.net';
+            if (!ownerJid) return sock.sendMessage(chatId, { text: '❌ Owner number is not configured.' }, { quoted: msg });
 
             const capText =
               `💾 *Status Saved*\n\n` +

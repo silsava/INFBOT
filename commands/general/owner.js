@@ -1,5 +1,5 @@
 const config = require('../../config');
-const { sendBtn, urlBtn, btn, FTGM_CHANNEL_URL } = require('../../utils/sendBtn');
+const { sendBtn, btn } = require('../../utils/sendBtn');
 
 module.exports = {
   name: 'owner',
@@ -22,7 +22,6 @@ module.exports = {
       footer: '♾️ Infinity MD Mini',
       buttons: [
         btn('cmd_menu', '📋 Main Menu'),
-        urlBtn('Follow the 𝗙𝗧𝗚𝗠 𝗛𝗔𝗖𝗞𝗦© channel on WhatsApp', FTGM_CHANNEL_URL),
       ],
     }, { quoted: msg });
   }
