@@ -548,9 +548,14 @@ async function getMovieDownloadLinks(movieUrl) {
     });
   });
 
-  return options.sort(
-    (a, b) => (QUALITY_ORDER[b.quality] || 0) - (QUALITY_ORDER[a.quality] || 0)
-  );
+  const seenQualities = new Set();
+  return options
+    .sort((a, b) => (QUALITY_ORDER[b.quality] || 0) - (QUALITY_ORDER[a.quality] || 0))
+    .filter(option => {
+      if (!QUALITY_ORDER[option.quality] || seenQualities.has(option.quality)) return false;
+      seenQualities.add(option.quality);
+      return true;
+    });
 }
 
 // ─── Step 1: Search ───────────────────────────────────────────────────────────
