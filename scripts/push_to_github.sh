@@ -2,7 +2,7 @@
 # Push to GitHub using Personal Access Token
 # Usage:
 #   export GITHUB_TOKEN=your_github_token
-#   bash push_to_github.sh "your commit message"
+#   bash scripts/push_to_github.sh "your commit message"
 
 set -e
 
