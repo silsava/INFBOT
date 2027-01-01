@@ -24,7 +24,8 @@ const ALLOWED_MODELS = [
   'gemini-4-carbon'
 ];
 const MAX_MESSAGES_PER_CHAT = 120;
-const MAX_CHATS_PER_SESSION = 500;
+const MAX_PERSIST_MESSAGES = 100;
+const MAX_CHATS_PER_SESSION = 800;
 const MAX_RECENT_LOGS = 20;
 const STYLE_HISTORY_LIMIT = 40;
 const STYLE_FALLBACK_LIMIT = 20;
@@ -392,7 +393,7 @@ function analyzeStyleProfile(ownerMessages = []) {
   };
 }
 
-function buildPersonaPrompt({ contactName, historyMessages, unreadMessages, styleProfile, customRules, isGroup }) {
+function buildPersonaPrompt({ contactName, historyMessages, unreadMessages, styleProfile, ownerExamples = [], customRules, isGroup }) {
   const historyLines = historyMessages.map(m => {
     const speaker = m.fromMe ? 'ME' : (isGroup && m.senderName ? m.senderName : (contactName || 'CONTACT'));
     return `${speaker}: ${m.text}`;
@@ -412,29 +413,54 @@ function buildPersonaPrompt({ contactName, historyMessages, unreadMessages, styl
     styleProfile.slangUsed.length ? `- Frequent slang/abbreviations: ${styleProfile.slangUsed.join(', ')}` : null
   ].filter(Boolean);
 
+  const exampleTexts = [...new Set(
+    (ownerExamples || [])
+      .map(m => (typeof m === 'string' ? m : m?.text || '').trim())
+      .filter(t => t && !/^\[(Photo|Video|Voice note|Audio|Sticker|Document:|Location|Contact:)/.test(t))
+  )].slice(0, 10);
+
   const systemInstruction = [
-    'You are replying on WhatsApp AS ME (the account owner). Never reveal you are an AI or bot.',
-    'Match the exact tone, slang, language mix, and message length shown in my past sent messages (`ME:`).',
-    'Read all unread messages from the contact together as one context and write a natural, human reply.',
-    'Output ONLY the exact WhatsApp message text to send — no quotes, no "ME:" prefix, no explanations, no markdown wrappers.',
+    'You are texting on WhatsApp AS ME (a real human). Nobody must ever suspect this is an AI or bot.',
+    'Mimic my exact texting voice, slang, Singlish/English code-switching, typos/casual grammar, capitalization, and short message length.',
+    'ANTI-AI RULES (CRITICAL):',
+    '- NEVER use robotic or customer-service phrases ("How can I help", "Feel free to", "Certainly", "I understand", "Let me know if you need anything", "Hope you are doing well").',
+    '- NEVER use markdown (**bold**, *italic*, bullet points, numbered lists) or em-dashes (—).',
+    '- NEVER over-explain or write formal paragraphs. Text like a real person replying quickly on their phone.',
+    '- Read all unread messages together as one context and send ONE natural reply (no quotes, no "ME:" prefix).',
     '',
-    'EXTRACTED STYLE FINGERPRINT FROM MY SENT MESSAGES:',
+    'MY STYLE FINGERPRINT:',
     ...styleLines,
+    exampleTexts.length
+      ? `\nREAL EXAMPLES OF HOW I TEXT (copy this exact vibe & length):\n${exampleTexts.map(t => `- "${t}"`).join('\n')}`
+      : '',
     customRules && customRules.trim()
-      ? `\nCUSTOM PERSONA RULES FROM OWNER (follow strictly):\n${customRules.trim()}`
+      ? `\nCUSTOM RULES FROM ME (follow strictly):\n${customRules.trim()}`
       : ''
   ].filter(Boolean).join('\n');
 
   const userPrompt = [
     historyLines.length
       ? `RECENT CHAT HISTORY (oldest → newest):\n${historyLines.join('\n')}`
-      : 'RECENT CHAT HISTORY:\n(No previous messages recorded yet)',
+      : 'RECENT CHAT HISTORY:\n(First time chatting or no prior history)',
     '',
-    `UNREAD MESSAGES TO REPLY TO RIGHT NOW (${unreadLines.length} message${unreadLines.length === 1 ? '' : 's'} — answer them together as ONE natural reply):`,
+    `UNREAD MESSAGES FROM ${contactName || 'CONTACT'} (${unreadLines.length} message${unreadLines.length === 1 ? '' : 's'} — reply naturally as ME):`,
     unreadLines.join('\n')
   ].join('\n');
 
   return { systemInstruction, userPrompt };
+}
+
+function humanizeReplyText(rawText) {
+  let out = String(rawText || '').trim();
+  out = out
+    .replace(/^\s*(ME|OWNER|REPLY)\s*:\s*/i, '')
+    .replace(/^["“]([\s\S]*)["”]$/, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/\s*—\s*/g, ', ')
+    .replace(/^\s*[-*•]\s+/gm, '')
+    .trim();
+  return out || String(rawText || '').trim();
 }
 
 class BetaAiEngine extends EventEmitter {
@@ -629,7 +655,7 @@ class BetaAiEngine extends EventEmitter {
             name: chat.name || '',
             unreadCount: chat.unreadCount || 0,
             lastMsgTs: chat.lastMsgTs || 0,
-            messages: (chat.messages || []).slice(-60) // keep last 60 per chat on disk
+            messages: (chat.messages || []).slice(-MAX_PERSIST_MESSAGES) // keep last 100 per chat on disk
           };
         }
         const contacts = {};
@@ -1011,11 +1037,7 @@ class BetaAiEngine extends EventEmitter {
       throw new Error(`Model ${chosenModel} returned an empty response.`);
     }
 
-    // Strip accidental surrounding quotes or "ME:" prefix if model echoes prompt formatting
-    const cleaned = text
-      .replace(/^\s*(ME|OWNER|REPLY)\s*:\s*/i, '')
-      .replace(/^["“]([\s\S]*)["”]$/, '$1')
-      .trim();
+    const cleaned = humanizeReplyText(text);
 
     return {
       text: cleaned || text,
@@ -1342,6 +1364,7 @@ class BetaAiEngine extends EventEmitter {
       historyMessages: priorHistory.slice(-30),
       unreadMessages: unreadMsgs,
       styleProfile,
+      ownerExamples: ownerSamples,
       customRules: this.config.customRules,
       isGroup
     });
@@ -1374,7 +1397,7 @@ class BetaAiEngine extends EventEmitter {
     const replyText = generated.text;
     const typingDelayMs = this._computeTypingDelayMs(replyText);
 
-    // Stage 3: TYPING (mark read + composing presence + realistic delay)
+    // Stage 3: TYPING (mark read -> brief human reading pause -> composing -> brief pause -> send)
     this._setProgress('TYPING', {
       contact: contactLabel,
       stepText: `Typing reply (${(typingDelayMs / 1000).toFixed(1)}s) to ${contactLabel}...`,
@@ -1387,6 +1410,16 @@ class BetaAiEngine extends EventEmitter {
       if (readKeys.length && typeof sock.readMessages === 'function') {
         await sock.readMessages(readKeys).catch(() => {});
       }
+    } catch (_) {}
+
+    // Human pause between reading a message and starting to type
+    const preTypePauseMs = typingDelayMs >= 1000 ? 750 + Math.floor(Math.random() * 750) : 0;
+    if (preTypePauseMs > 0) {
+      await this._abortableSleep(preTypePauseMs);
+      if (this.abortRequested) return;
+    }
+
+    try {
       if (typeof sock.sendPresenceUpdate === 'function') {
         await sock.sendPresenceUpdate('composing', jid).catch(() => {});
       }
@@ -1408,7 +1441,11 @@ class BetaAiEngine extends EventEmitter {
     // Stage 4: SENT
     try {
       const lastUnread = unreadMsgs[unreadMsgs.length - 1];
-      const sentResult = await sock.sendMessage(jid, { text: replyText }, lastUnread?.key ? { quoted: { key: lastUnread.key, message: { conversation: lastUnread.text } } } : undefined);
+      const shouldQuote = Boolean(lastUnread?.key && (isGroup || unreadMsgs.length > 1));
+      const sendOpts = shouldQuote
+        ? { quoted: { key: lastUnread.key, message: { conversation: lastUnread.text } } }
+        : undefined;
+      const sentResult = await sock.sendMessage(jid, { text: replyText }, sendOpts);
       const sentId = sentResult?.key?.id;
       if (sentId) {
         this.recentAiMsgIds.add(sentId);
@@ -1540,6 +1577,7 @@ module.exports.BetaAiEngine = BetaAiEngine;
 module.exports.ALLOWED_MODELS = ALLOWED_MODELS;
 module.exports.analyzeStyleProfile = analyzeStyleProfile;
 module.exports.buildPersonaPrompt = buildPersonaPrompt;
+module.exports.humanizeReplyText = humanizeReplyText;
 module.exports.extractMessageText = extractMessageText;
 module.exports.matchesBlacklist = matchesBlacklist;
 module.exports.isIgnoredSystemJid = isIgnoredSystemJid;

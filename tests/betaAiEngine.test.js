@@ -7,6 +7,7 @@ const {
   ALLOWED_MODELS,
   analyzeStyleProfile,
   buildPersonaPrompt,
+  humanizeReplyText,
   extractMessageText,
   matchesBlacklist,
   isIgnoredSystemJid,
@@ -65,11 +66,16 @@ describe('BetaAiEngine', () => {
       historyMessages: [{ fromMe: true, text: 'ela machan' }],
       unreadMessages: [{ fromMe: false, text: 'koheda inne?' }],
       styleProfile: profile,
+      ownerExamples: [{ text: 'hari bn mama passe gannam' }],
       customRules: 'Keep it brief',
       isGroup: false
     });
     assert.match(systemInstruction, /Keep it brief/);
+    assert.match(systemInstruction, /hari bn mama passe gannam/);
+    assert.match(systemInstruction, /ANTI-AI RULES/);
     assert.match(userPrompt, /Kasun: koheda inne\?/);
+
+    assert.equal(humanizeReplyText('ME: "**ela** — ok"'), 'ela, ok');
   });
 
   it('processes unread messages end-to-end with mocked socket and generator', async () => {
@@ -132,6 +138,7 @@ describe('BetaAiEngine', () => {
     assert.equal(sentMessages.length, 1);
     assert.equal(sentMessages[0].jid, '94771112233@s.whatsapp.net');
     assert.equal(sentMessages[0].content.text, 'ela machan mama passe gannam');
+    assert.equal(sentMessages[0].opts, undefined);
     assert.equal(readReceipts.length, 1);
     assert.deepEqual(presences.map(p => p.state), ['composing', 'paused']);
     assert.equal(engine.getTelemetry().status, 'COMPLETED');
