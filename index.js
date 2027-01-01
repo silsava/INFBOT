@@ -2289,7 +2289,7 @@ app.get('/api/testping', isAuthenticated, async (req, res) => {
 // BETA AI AUTO-REPLY & PERSONA CLONING ENGINE ROUTES
 // ══════════════════════════════════════════════════════════════════
 
-app.get('/api/beta-ai/status', isAuthenticated, async (req, res) => {
+app.get('/api/beta-ai/status', isAuthenticated, isBotOwnerApi, async (req, res) => {
   try {
     let sessions = [];
     try {
@@ -2315,7 +2315,7 @@ app.get('/api/beta-ai/status', isAuthenticated, async (req, res) => {
   }
 });
 
-app.post('/api/beta-ai/config', isAuthenticated, (req, res) => {
+app.post('/api/beta-ai/config', isAuthenticated, isBotOwnerApi, (req, res) => {
   try {
     const updated = betaAi.updateConfig(req.body || {});
     return res.json({
@@ -2328,7 +2328,7 @@ app.post('/api/beta-ai/config', isAuthenticated, (req, res) => {
   }
 });
 
-app.post('/api/beta-ai/test-key', isAuthenticated, async (req, res) => {
+app.post('/api/beta-ai/test-key', isAuthenticated, isBotOwnerApi, async (req, res) => {
   try {
     const { apiKey, model } = req.body || {};
     const override = (typeof apiKey === 'string' && apiKey.trim() && !apiKey.includes('••••'))
@@ -2341,7 +2341,7 @@ app.post('/api/beta-ai/test-key', isAuthenticated, async (req, res) => {
   }
 });
 
-app.post('/api/beta-ai/scan', isAuthenticated, async (req, res) => {
+app.post('/api/beta-ai/scan', isAuthenticated, isBotOwnerApi, async (req, res) => {
   try {
     const force = Boolean(req.body?.force);
     const result = await betaAi.startScan({ source: 'manual', force });
@@ -2354,7 +2354,7 @@ app.post('/api/beta-ai/scan', isAuthenticated, async (req, res) => {
   }
 });
 
-app.post('/api/beta-ai/stop', isAuthenticated, (req, res) => {
+app.post('/api/beta-ai/stop', isAuthenticated, isBotOwnerApi, (req, res) => {
   try {
     const result = betaAi.stop('Emergency stop triggered from dashboard.');
     return res.json({ ...result, telemetry: betaAi.getTelemetry() });
@@ -2363,7 +2363,7 @@ app.post('/api/beta-ai/stop', isAuthenticated, (req, res) => {
   }
 });
 
-app.post('/api/beta-ai/logs/clear', isAuthenticated, (req, res) => {
+app.post('/api/beta-ai/logs/clear', isAuthenticated, isBotOwnerApi, (req, res) => {
   try {
     const result = betaAi.clearLogs();
     return res.json({ ...result, telemetry: betaAi.getTelemetry() });
@@ -2372,7 +2372,7 @@ app.post('/api/beta-ai/logs/clear', isAuthenticated, (req, res) => {
   }
 });
 
-app.get('/api/beta-ai/stream', isAuthenticated, (req, res) => {
+app.get('/api/beta-ai/stream', isAuthenticated, isBotOwnerApi, (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');

@@ -16,7 +16,13 @@ const { EventEmitter } = require('events');
 const CONFIG_PATH = path.join(__dirname, '..', 'config', 'beta-ai.json');
 const HISTORY_PATH = path.join(__dirname, '..', 'database', 'beta-ai-history.json');
 
-const ALLOWED_MODELS = ['gemini-helium', 'gemini-4-neon', 'gemini-4-carbon'];
+const ALLOWED_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-helium',
+  'gemini-4-neon',
+  'gemini-4-carbon'
+];
 const MAX_MESSAGES_PER_CHAT = 120;
 const MAX_CHATS_PER_SESSION = 500;
 const MAX_RECENT_LOGS = 20;
@@ -30,7 +36,7 @@ const DEFAULT_CONFIG = {
   enabled: false,
   realTimeEnabled: true,
   apiKey: '',
-  model: 'gemini-helium',
+  model: 'gemini-3.5-flash-lite',
   customRules: '',
   replyDelaySec: 6, // slider 3s-10s (controls dynamic typing window)
   includeGroups: false,
@@ -39,6 +45,12 @@ const DEFAULT_CONFIG = {
   batchCooldownSec: 30,
   sessionId: ''
 };
+
+function normalizeModel(model) {
+  if (typeof model !== 'string') return DEFAULT_CONFIG.model;
+  const trimmed = model.trim();
+  return ALLOWED_MODELS.includes(trimmed) ? trimmed : DEFAULT_CONFIG.model;
+}
 
 // Common English / Singlish / Sri Lankan slang markers for style extraction
 const SLANG_MARKERS = [
@@ -488,7 +500,7 @@ class BetaAiEngine extends EventEmitter {
   }
 
   _sanitizeConfig(raw) {
-    const model = ALLOWED_MODELS.includes(raw.model) ? raw.model : DEFAULT_CONFIG.model;
+    const model = normalizeModel(raw.model);
     const replyDelaySec = clamp(Number(raw.replyDelaySec) || DEFAULT_CONFIG.replyDelaySec, 3, 10);
     const maxRepliesPerBatch = clamp(Math.floor(Number(raw.maxRepliesPerBatch) || DEFAULT_CONFIG.maxRepliesPerBatch), 1, 100);
     const batchCooldownSec = clamp(Math.floor(Number(raw.batchCooldownSec) || DEFAULT_CONFIG.batchCooldownSec), 0, 600);
@@ -548,7 +560,7 @@ class BetaAiEngine extends EventEmitter {
     const next = { ...this.config };
     if (patch.enabled !== undefined) next.enabled = Boolean(patch.enabled);
     if (patch.realTimeEnabled !== undefined) next.realTimeEnabled = Boolean(patch.realTimeEnabled);
-    if (patch.model !== undefined && ALLOWED_MODELS.includes(patch.model)) next.model = patch.model;
+    if (patch.model !== undefined) next.model = normalizeModel(patch.model);
     if (patch.customRules !== undefined) next.customRules = String(patch.customRules).slice(0, 2000);
     if (patch.replyDelaySec !== undefined) next.replyDelaySec = clamp(Number(patch.replyDelaySec) || 6, 3, 10);
     if (patch.includeGroups !== undefined) next.includeGroups = Boolean(patch.includeGroups);
@@ -976,7 +988,7 @@ class BetaAiEngine extends EventEmitter {
     }
 
     const ai = await this._getGenAIClient(apiKeyOverride);
-    const chosenModel = ALLOWED_MODELS.includes(model) ? model : this.config.model;
+    const chosenModel = model ? normalizeModel(model) : this.config.model;
     const started = Date.now();
 
     const response = await ai.models.generateContent({
@@ -1013,7 +1025,7 @@ class BetaAiEngine extends EventEmitter {
   }
 
   async testApiKey(apiKeyOverride, modelOverride) {
-    const model = ALLOWED_MODELS.includes(modelOverride) ? modelOverride : this.config.model;
+    const model = modelOverride ? normalizeModel(modelOverride) : this.config.model;
     const started = Date.now();
     try {
       const result = await this._generateWithGemini({

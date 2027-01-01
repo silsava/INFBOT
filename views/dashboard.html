@@ -454,7 +454,7 @@ textarea{resize:vertical;min-height:88px}
         Connect Bot
       </div>
 
-      <div class="ni" id="nav-beta-ai" onclick="navTo('beta-ai')">
+      <div class="ni" id="nav-beta-ai" style="display:none" onclick="navTo('beta-ai')">
         <svg class="ni-ic" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a4 4 0 00-4 4v2H6a3 3 0 00-3 3v3a3 3 0 003 3h2v1a2 2 0 002 2h4a2 2 0 002-2v-1h2a3 3 0 003-3v-3a3 3 0 00-3-3h-2V7a4 4 0 00-4-4z"/><circle cx="9.5" cy="13.5" r="1"/><circle cx="14.5" cy="13.5" r="1"/></svg>
         Beta AI Reply
         <span class="ni-chip-beta" id="nb-beta">BETA</span>
@@ -759,7 +759,7 @@ textarea{resize:vertical;min-height:88px}
                 <div class="bai-stat-l">Unread Eligible</div>
               </div>
               <div class="bai-stat">
-                <div class="bai-stat-v" id="bai-stat-model" style="font-size:.86rem">gemini-helium</div>
+                <div class="bai-stat-v" id="bai-stat-model" style="font-size:.86rem">gemini-3.5-flash-lite</div>
                 <div class="bai-stat-l">Active Model</div>
               </div>
             </div>
@@ -817,8 +817,10 @@ textarea{resize:vertical;min-height:88px}
                 <div class="fg">
                   <div class="fl">Gemini Model</div>
                   <select id="bai-model">
-                    <option value="gemini-helium">gemini-helium (Ultra-fast, low-token · Default)</option>
-                    <option value="gemini-4-neon">gemini-4-neon (Balanced speed &amp; tone)</option>
+                    <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Ultra-fast, low-token · Default)</option>
+                    <option value="gemini-3.5-flash">gemini-3.5-flash (Balanced speed &amp; tone)</option>
+                    <option value="gemini-helium">gemini-helium (Fast preview)</option>
+                    <option value="gemini-4-neon">gemini-4-neon (Balanced 4.x)</option>
                     <option value="gemini-4-carbon">gemini-4-carbon (Highest nuance &amp; reasoning)</option>
                   </select>
                 </div>
@@ -1339,8 +1341,8 @@ function baiRenderConfig(cfg,sessions){
   $('bai-enabled').checked=!!cfg.enabled;
   $('bai-master-title').textContent=cfg.enabled?'Beta AI Mode is ON':'Beta AI Mode is OFF';
   $('nb-beta').textContent=cfg.enabled?'ON':'BETA';
-  $('bai-model').value=cfg.model||'gemini-helium';
-  $('bai-stat-model').textContent=cfg.model||'gemini-helium';
+  $('bai-model').value=cfg.model||'gemini-3.5-flash-lite';
+  $('bai-stat-model').textContent=cfg.model||'gemini-3.5-flash-lite';
   $('bai-rules').value=cfg.customRules||'';
   const delay=Number(cfg.replyDelaySec)||6;
   $('bai-delay').value=delay;
@@ -1578,7 +1580,7 @@ async function init(){
       $('userAv').textContent=info.username[0].toUpperCase();
       $('userAv').style.background=avatarGrad(info.username);
       $('userRole').textContent=info.isOwner?'Admin · Owner':'Member';
-      if(info.isOwner){$('nav-owner').style.display='';$('owner-section').style.display=''}
+      if(info.isOwner){$('nav-owner').style.display='';$('owner-section').style.display='';$('nav-beta-ai').style.display=''}
     }
   }catch(_){}
   await loadSessions(false);
