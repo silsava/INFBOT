@@ -1,0 +1,17 @@
+node_modules/
+session/
+tmp/
+.local/
+.env
+*.log
+database/*.json
+
+# Database runtime files
+*.db
+*.db-shm
+*.db-wal
+
+# Beta AI secrets & local history cache
+config/beta-ai.json
+database/beta-ai-history.json
+
