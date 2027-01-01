@@ -2433,10 +2433,13 @@ app.get('/api/status', isAuthenticated, (req, res) => {
 
 } // end registerRoutes
 
-process.on('SIGINT', () => {
-  console.log('⚠️ Received SIGINT, shutting down gracefully...');
+const gracefulShutdown = (signal) => {
+  console.log(`⚠️ Received ${signal}, shutting down gracefully...`);
+  try { betaAi.flushPersistence(); } catch (_) {}
   server.close(() => process.exit(0));
-});
+};
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 
 // Main Bot logic
 let sock = null;

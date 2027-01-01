@@ -143,4 +143,29 @@ describe('BetaAiEngine', () => {
     assert.deepEqual(presences.map(p => p.state), ['composing', 'paused']);
     assert.equal(engine.getTelemetry().status, 'COMPLETED');
   });
+
+  it('permanently learns manual owner messages while ignoring AI echoes', () => {
+    const engine = new BetaAiEngine();
+    engine._saveConfig = () => {};
+    engine._saveHistory = () => {};
+    engine._schedulePersist = () => {};
+
+    // Manual owner message -> learned
+    engine.recordMessage('sess_learn', {
+      key: { remoteJid: '94771112233@s.whatsapp.net', id: 'manual_1', fromMe: true },
+      message: { conversation: 'ado mama passe ennam bn' },
+      messageTimestamp: Math.floor(Date.now() / 1000)
+    });
+
+    // AI-sent reply -> NOT learned into ownerCorpus
+    engine.recordMessage('sess_learn', {
+      key: { remoteJid: '94771112233@s.whatsapp.net', id: 'ai_1', fromMe: true },
+      message: { conversation: 'AI generated reply' },
+      messageTimestamp: Math.floor(Date.now() / 1000)
+    }, { isAiEcho: true });
+
+    const store = engine._getSessionStore('sess_learn');
+    assert.equal(store.ownerCorpus.length, 1);
+    assert.equal(store.ownerCorpus[0].text, 'ado mama passe ennam bn');
+  });
 });

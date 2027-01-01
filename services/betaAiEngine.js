@@ -26,6 +26,7 @@ const ALLOWED_MODELS = [
 const MAX_MESSAGES_PER_CHAT = 120;
 const MAX_PERSIST_MESSAGES = 100;
 const MAX_CHATS_PER_SESSION = 800;
+const MAX_OWNER_CORPUS = 400;
 const MAX_RECENT_LOGS = 20;
 const STYLE_HISTORY_LIMIT = 40;
 const STYLE_FALLBACK_LIMIT = 20;
@@ -629,10 +630,41 @@ class BetaAiEngine extends EventEmitter {
     if (!this.stores.has(key)) {
       this.stores.set(key, {
         chats: new Map(),
-        contacts: new Map()
+        contacts: new Map(),
+        ownerCorpus: []
       });
     }
     return this.stores.get(key);
+  }
+
+  _learnOwnerMessage(sessionId, { text, timestamp, jid }) {
+    const clean = String(text || '').trim();
+    if (!clean || /^\[(Photo|Video|Voice note|Audio|Sticker|Document:|Location|Contact:)/.test(clean)) {
+      return;
+    }
+    const store = this._getSessionStore(sessionId);
+    const norm = clean.toLowerCase();
+    // Deduplicate exact repeats while refreshing recency
+    const existingIdx = store.ownerCorpus.findIndex(item => item.text.toLowerCase() === norm);
+    if (existingIdx !== -1) {
+      store.ownerCorpus.splice(existingIdx, 1);
+    }
+    store.ownerCorpus.push({
+      text: clean.slice(0, 500),
+      timestamp: timestamp || Date.now(),
+      jid: jid || ''
+    });
+    if (store.ownerCorpus.length > MAX_OWNER_CORPUS) {
+      store.ownerCorpus = store.ownerCorpus.slice(-MAX_OWNER_CORPUS);
+    }
+  }
+
+  flushPersistence() {
+    if (this.persistTimer) {
+      clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
+    this._saveHistory();
   }
 
   _schedulePersist() {
@@ -641,6 +673,7 @@ class BetaAiEngine extends EventEmitter {
       this.persistTimer = null;
       this._saveHistory();
     }, 3000);
+    if (typeof this.persistTimer.unref === 'function') this.persistTimer.unref();
   }
 
   _saveHistory() {
@@ -662,7 +695,11 @@ class BetaAiEngine extends EventEmitter {
         for (const [jid, c] of store.contacts.entries()) {
           contacts[jid] = c;
         }
-        serialized[sid] = { chats, contacts };
+        serialized[sid] = {
+          chats,
+          contacts,
+          ownerCorpus: (store.ownerCorpus || []).slice(-MAX_OWNER_CORPUS)
+        };
       }
       fs.writeFileSync(HISTORY_PATH, JSON.stringify(serialized), 'utf8');
     } catch (err) {
@@ -676,6 +713,11 @@ class BetaAiEngine extends EventEmitter {
       const raw = JSON.parse(fs.readFileSync(HISTORY_PATH, 'utf8'));
       for (const [sid, data] of Object.entries(raw || {})) {
         const store = this._getSessionStore(sid);
+        if (Array.isArray(data.ownerCorpus)) {
+          store.ownerCorpus = data.ownerCorpus
+            .filter(item => item && typeof item.text === 'string' && item.text.trim())
+            .slice(-MAX_OWNER_CORPUS);
+        }
         if (data.contacts && typeof data.contacts === 'object') {
           for (const [jid, c] of Object.entries(data.contacts)) {
             store.contacts.set(jid, c);
@@ -748,7 +790,7 @@ class BetaAiEngine extends EventEmitter {
     }
   }
 
-  recordMessage(sessionId, msg, { markUnread = false } = {}) {
+  recordMessage(sessionId, msg, { markUnread = false, isAiEcho = false } = {}) {
     if (!msg?.key?.remoteJid) return null;
     const jid = msg.key.remoteJid;
     if (isIgnoredSystemJid(jid)) return null;
@@ -812,6 +854,10 @@ class BetaAiEngine extends EventEmitter {
     chat.lastMsgTs = Math.max(chat.lastMsgTs, timestamp);
 
     if (fromMe) {
+      // Permanently learn from real manual owner messages (never from AI's own replies)
+      if (!isAiEcho) {
+        this._learnOwnerMessage(sessionId, { text, timestamp, jid });
+      }
       // Owner answered manually (or AI sent reply) -> clear prior unread markers
       chat.unreadCount = 0;
       for (const m of chat.messages) {
@@ -893,9 +939,9 @@ class BetaAiEngine extends EventEmitter {
         if (!msg?.key?.remoteJid) continue;
         const msgId = msg.key.id;
         // Avoid double-reacting to our own AI echoes
-        const isAiEcho = msgId && this.recentAiMsgIds.has(msgId);
+        const isAiEcho = Boolean(msgId && this.recentAiMsgIds.has(msgId));
         const shouldMarkUnread = type === 'notify' && !msg.key.fromMe && !isAiEcho;
-        this.recordMessage(sessionId, msg, { markUnread: shouldMarkUnread });
+        this.recordMessage(sessionId, msg, { markUnread: shouldMarkUnread, isAiEcho });
 
         // Live real-time auto-reply when Beta Mode stays ON
         if (
@@ -1334,17 +1380,22 @@ class BetaAiEngine extends EventEmitter {
     const priorHistory = historyWindow.filter(m => !unreadIds.has(m.id));
     let ownerSamples = historyWindow.filter(m => m.fromMe);
 
-    // Fallback: if no owner messages exist in this specific chat yet, sample owner's DM style globally
-    if (ownerSamples.length < 3) {
-      const globalSamples = [];
-      for (const otherChat of store.chats.values()) {
-        if (otherChat.jid === jid || otherChat.jid.endsWith('@g.us')) continue;
-        for (const m of otherChat.messages) {
-          if (m.fromMe) globalSamples.push(m);
+    // Fallback: pull from permanent learned ownerCorpus (lives forever) + other DMs
+    if (ownerSamples.length < STYLE_FALLBACK_LIMIT) {
+      const corpusSamples = (store.ownerCorpus || []).slice(-STYLE_FALLBACK_LIMIT).reverse();
+      if (corpusSamples.length > 0) {
+        ownerSamples = [...ownerSamples, ...corpusSamples].slice(0, STYLE_FALLBACK_LIMIT);
+      } else {
+        const globalSamples = [];
+        for (const otherChat of store.chats.values()) {
+          if (otherChat.jid === jid || otherChat.jid.endsWith('@g.us')) continue;
+          for (const m of otherChat.messages) {
+            if (m.fromMe) globalSamples.push(m);
+          }
         }
+        globalSamples.sort((a, b) => b.timestamp - a.timestamp);
+        ownerSamples = [...ownerSamples, ...globalSamples.slice(0, STYLE_FALLBACK_LIMIT - ownerSamples.length)];
       }
-      globalSamples.sort((a, b) => b.timestamp - a.timestamp);
-      ownerSamples = [...ownerSamples, ...globalSamples.slice(0, STYLE_FALLBACK_LIMIT - ownerSamples.length)];
     }
 
     await this._abortableSleep(350);
@@ -1453,12 +1504,12 @@ class BetaAiEngine extends EventEmitter {
         if (typeof t.unref === 'function') t.unref();
       }
 
-      // Record outgoing message into local store & clear unread flags
+      // Record outgoing message into local store & clear unread flags (mark isAiEcho so AI doesn't learn from itself)
       this.recordMessage(sessionId, {
         key: { remoteJid: jid, id: sentId || `ai_${Date.now()}`, fromMe: true },
         message: { conversation: replyText },
         messageTimestamp: Math.floor(Date.now() / 1000)
-      }, { markUnread: false });
+      }, { markUnread: false, isAiEcho: true });
 
       this.lastReplyAtByChat.set(`${sessionId}:${jid}`, Date.now());
 
@@ -1526,10 +1577,12 @@ class BetaAiEngine extends EventEmitter {
     const target = this._resolveTargetSession();
     let trackedChats = 0;
     let unreadChatCount = 0;
+    let learnedExamplesCount = 0;
     if (target) {
       const store = this._getSessionStore(target.sessionId);
       trackedChats = store.chats.size;
       unreadChatCount = this.getUnreadChats(target.sessionId, target.sock).length;
+      learnedExamplesCount = Array.isArray(store.ownerCorpus) ? store.ownerCorpus.length : 0;
     }
 
     const cooldownRemaining = this.cooldownUntil > Date.now()
@@ -1552,6 +1605,7 @@ class BetaAiEngine extends EventEmitter {
       model: this.config.model,
       trackedChats,
       unreadChatCount,
+      learnedExamplesCount,
       queueLength: this.queue.length,
       batchCooldownRemainingSec: cooldownRemaining,
       activeSessionsCount: this.activeSessionsRef ? this.activeSessionsRef.size : 0,
