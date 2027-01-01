@@ -10,3 +10,8 @@ database/*.json
 *.db
 *.db-shm
 *.db-wal
+
+# Beta AI secrets & local history cache
+config/beta-ai.json
+database/beta-ai-history.json
+

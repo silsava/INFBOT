@@ -28,6 +28,7 @@
         "@bochilteam/scraper-facebook": "^5.0.0",
         "@bochilteam/scraper-tiktok": "^5.0.0",
         "@distube/ytdl-core": "^5.2.3",
+        "@google/genai": "^3.12.0",
         "@hapi/boom": "^10.0.1",
         "@vitalets/google-translate-api": "^9.2.1",
         "@whiskeysockets/baileys": "^7.3.1",

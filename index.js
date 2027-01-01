@@ -13,6 +13,8 @@ let app, server, serverReady = false;
 
 const activeSessions = new Map();
 global.activeSessions = activeSessions; // expose for command modules
+const betaAi = require('./services/betaAiEngine');
+betaAi.setActiveSessionsMap(activeSessions);
 const pendingNotifications = new Map(); // sessionId → [{ jid, text }, ...]
 const reconnectingSet    = new Set(); // tracks sessions currently scheduled for reconnect
 const activelyConnecting = new Set(); // tracks sessions currently INSIDE connectSession() — hard dedup guard
@@ -438,6 +440,8 @@ async function connectSession(id, sessionData) {
      settings: sessionData.settings || {},
      userId: sessionData.userId
   };
+
+  try { betaAi.attachSocket(id, newSock); } catch (e) { console.error('[BetaAI] attachSocket error:', e.message); }
 
   if (newSock.ws) {
     newSock.ws.on('error', (err) => {
@@ -2280,6 +2284,123 @@ app.get('/api/testping', isAuthenticated, async (req, res) => {
   }
 });
 
+
+// ══════════════════════════════════════════════════════════════════
+// BETA AI AUTO-REPLY & PERSONA CLONING ENGINE ROUTES
+// ══════════════════════════════════════════════════════════════════
+
+app.get('/api/beta-ai/status', isAuthenticated, async (req, res) => {
+  try {
+    let sessions = [];
+    try {
+      const all = await database.getAllSessions();
+      const isOwner = req.session.isOwner;
+      sessions = Object.keys(all)
+        .filter(id => isOwner || all[id].userId === req.session.username)
+        .map(id => ({
+          id,
+          name: all[id].name || 'Infinity MD',
+          ownerNumber: all[id].ownerNumber || '',
+          online: activeSessions.has(id)
+        }));
+    } catch (_) {}
+    return res.json({
+      success: true,
+      config: betaAi.getPublicConfig(),
+      telemetry: betaAi.getTelemetry(),
+      sessions
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/beta-ai/config', isAuthenticated, (req, res) => {
+  try {
+    const updated = betaAi.updateConfig(req.body || {});
+    return res.json({
+      success: true,
+      config: updated,
+      telemetry: betaAi.getTelemetry()
+    });
+  } catch (err) {
+    return res.status(400).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/beta-ai/test-key', isAuthenticated, async (req, res) => {
+  try {
+    const { apiKey, model } = req.body || {};
+    const override = (typeof apiKey === 'string' && apiKey.trim() && !apiKey.includes('••••'))
+      ? apiKey.trim()
+      : undefined;
+    const result = await betaAi.testApiKey(override, model);
+    return res.status(result.success ? 200 : 400).json(result);
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/beta-ai/scan', isAuthenticated, async (req, res) => {
+  try {
+    const force = Boolean(req.body?.force);
+    const result = await betaAi.startScan({ source: 'manual', force });
+    return res.status(result.success ? 200 : 409).json({
+      ...result,
+      telemetry: betaAi.getTelemetry()
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/beta-ai/stop', isAuthenticated, (req, res) => {
+  try {
+    const result = betaAi.stop('Emergency stop triggered from dashboard.');
+    return res.json({ ...result, telemetry: betaAi.getTelemetry() });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/beta-ai/logs/clear', isAuthenticated, (req, res) => {
+  try {
+    const result = betaAi.clearLogs();
+    return res.json({ ...result, telemetry: betaAi.getTelemetry() });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.get('/api/beta-ai/stream', isAuthenticated, (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+  const sendEvent = (payload) => {
+    try {
+      res.write(`event: telemetry\ndata: ${JSON.stringify(payload)}\n\n`);
+    } catch (_) {}
+  };
+
+  // Send immediate snapshot
+  sendEvent(betaAi.getTelemetry());
+
+  const onTelemetry = (data) => sendEvent(data);
+  betaAi.on('telemetry', onTelemetry);
+
+  // Keepalive ping every 20s so reverse proxies (Railway/Nginx) do not close idle SSE
+  const heartbeat = setInterval(() => {
+    try { res.write(': ping\n\n'); } catch (_) {}
+  }, 20000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    betaAi.off('telemetry', onTelemetry);
+  });
+});
 
 app.use((err, req, res, next) => {
   console.error('Unhandled Express error:', err.message || err);

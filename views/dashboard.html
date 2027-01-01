@@ -327,6 +327,82 @@ textarea{resize:vertical;min-height:88px}
   .topbar{padding:0 14px}
   .stats-row{gap:8px}
 }
+
+/* ── Beta AI Control Center ── */
+.ni-chip-beta{margin-left:auto;font-size:.5rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border-radius:5px;background:linear-gradient(135deg,#06b6d4,#7c3aed);color:#fff}
+.bai-master-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.bai-toggle-wrap{display:flex;align-items:center;gap:12px}
+.bai-switch{position:relative;display:inline-block;width:52px;height:28px;flex-shrink:0;cursor:pointer}
+.bai-switch.sm{width:42px;height:23px}
+.bai-switch input{opacity:0;width:0;height:0;position:absolute}
+.bai-slider{position:absolute;inset:0;border-radius:999px;background:rgba(255,255,255,.09);border:1px solid var(--border-h);transition:all .22s ease}
+.bai-slider::before{content:'';position:absolute;width:20px;height:20px;left:3px;top:3px;border-radius:50%;background:#cbd5e1;transition:transform .22s cubic-bezier(.34,1.56,.64,1),background .22s ease;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.bai-switch.sm .bai-slider::before{width:15px;height:15px;left:3px;top:3px}
+.bai-switch input:checked + .bai-slider{background:linear-gradient(135deg,var(--accent),var(--cyan2));border-color:rgba(6,182,212,.45);box-shadow:0 0 18px rgba(124,58,237,.35)}
+.bai-switch input:checked + .bai-slider::before{transform:translateX(24px);background:#fff}
+.bai-switch.sm input:checked + .bai-slider::before{transform:translateX(19px)}
+.bai-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bai-meta-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.bai-stat{background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:9px;padding:10px 12px}
+.bai-stat-v{font-family:'Space Grotesk',sans-serif;font-size:1.1rem;font-weight:700;color:var(--text);line-height:1.1}
+.bai-stat-l{font-size:.62rem;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-top:3px}
+
+/* Live Progress Bar */
+.bai-prog-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.bai-pct{font-family:'Space Grotesk',sans-serif;font-size:1.55rem;font-weight:800;line-height:1;background:linear-gradient(135deg,#fff,var(--cyan2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.bai-counters{display:flex;align-items:center;gap:14px;font-size:.76rem;color:var(--text2);flex-wrap:wrap}
+.bai-counters strong{color:var(--text);font-weight:700}
+.bai-bar-track{position:relative;width:100%;height:14px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--border);overflow:hidden}
+.bai-bar-fill{position:relative;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--blue2),var(--cyan2));transition:width .45s cubic-bezier(.4,0,.2,1);overflow:hidden}
+.bai-bar-fill.is-active::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:translateX(-100%);animation:baiShimmer 1.4s infinite}
+.bai-bar-fill.is-complete{background:linear-gradient(90deg,var(--green),var(--green2),#34d399)}
+.bai-bar-fill.is-error{background:linear-gradient(90deg,var(--red),var(--red2))}
+@keyframes baiShimmer{100%{transform:translateX(100%)}}
+.bai-prog-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:11px;flex-wrap:wrap}
+.bai-step-text{font-size:.78rem;color:var(--text2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bai-stage{display:inline-flex;align-items:center;gap:6px;font-size:.65rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--text3);white-space:nowrap}
+.bai-stage-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.bai-stage.scanning{color:#60a5fa;background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.28)}
+.bai-stage.reading{color:#22d3ee;background:rgba(6,182,212,.12);border-color:rgba(6,182,212,.28)}
+.bai-stage.thinking{color:#a78bfa;background:rgba(124,58,237,.16);border-color:rgba(124,58,237,.35)}
+.bai-stage.typing{color:var(--amber3);background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.3)}
+.bai-stage.sent,.bai-stage.completed{color:var(--green3);background:rgba(16,185,129,.12);border-color:rgba(16,185,129,.28)}
+.bai-stage.error{color:#f87171;background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.28)}
+.bai-stage.scanning .bai-stage-dot,.bai-stage.reading .bai-stage-dot,.bai-stage.thinking .bai-stage-dot,.bai-stage.typing .bai-stage-dot{animation:livePulse 1s infinite}
+
+/* Collapsible Drawer */
+.bai-drawer-hdr{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;gap:12px}
+.bai-drawer-chev{width:18px;height:18px;stroke:var(--text3);stroke-width:2;fill:none;transition:transform .2s ease;flex-shrink:0}
+.bai-drawer-hdr[aria-expanded="true"] .bai-drawer-chev{transform:rotate(180deg)}
+.bai-drawer-body{display:none;margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}
+.bai-drawer-body.open{display:block;animation:pgIn .18s ease}
+.bai-grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.bai-key-row{display:flex;gap:8px;align-items:stretch}
+.bai-key-row input{flex:1}
+.bai-inline-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:9px;background:rgba(255,255,255,.025);border:1px solid var(--border)}
+.bai-range{width:100%;accent-color:#7c3aed;cursor:pointer}
+.bai-range-val{font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--cyan2);margin-left:auto}
+.bai-sse-pill{display:inline-flex;align-items:center;gap:6px;font-size:.66rem;font-weight:700;padding:4px 10px;border-radius:20px;border:1px solid var(--border);background:rgba(255,255,255,.03);color:var(--text3)}
+.bai-sse-pill.live{color:var(--green3);background:rgba(16,185,129,.08);border-color:rgba(16,185,129,.22)}
+.bai-sse-pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* Activity Feed Table */
+.bai-table-wrap{max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:10px}
+.bai-table{width:100%;border-collapse:collapse;font-size:.77rem;min-width:600px}
+.bai-table th{position:sticky;top:0;background:#0d1424;color:var(--text3);font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);z-index:1}
+.bai-table td{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:top;color:var(--text2);line-height:1.45}
+.bai-table tr:last-child td{border-bottom:none}
+.bai-table tr:hover td{background:rgba(255,255,255,.02)}
+.bai-snippet{max-width:240px;word-break:break-word}
+.bai-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;font-size:.63rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.bai-badge.sent{background:rgba(16,185,129,.12);color:var(--green3);border:1px solid rgba(16,185,129,.22)}
+.bai-badge.skipped{background:rgba(245,158,11,.12);color:var(--amber3);border:1px solid rgba(245,158,11,.22)}
+.bai-badge.error{background:rgba(239,68,68,.12);color:#f87171;border:1px solid rgba(239,68,68,.22)}
+@media(max-width:720px){
+  .bai-meta-strip{grid-template-columns:repeat(2,1fr)}
+  .bai-grid-2{grid-template-columns:1fr}
+  .bai-key-row{flex-wrap:wrap}
+}
 </style>
 </head>
 <body>
@@ -376,6 +452,12 @@ textarea{resize:vertical;min-height:88px}
       <div class="ni" id="nav-connect" onclick="navTo('connect')">
         <svg class="ni-ic" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><path d="M15 7h3a5 5 0 010 10h-3m-6 0H6A5 5 0 016 7h3"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
         Connect Bot
+      </div>
+
+      <div class="ni" id="nav-beta-ai" onclick="navTo('beta-ai')">
+        <svg class="ni-ic" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a4 4 0 00-4 4v2H6a3 3 0 00-3 3v3a3 3 0 003 3h2v1a2 2 0 002 2h4a2 2 0 002-2v-1h2a3 3 0 003-3v-3a3 3 0 00-3-3h-2V7a4 4 0 00-4-4z"/><circle cx="9.5" cy="13.5" r="1"/><circle cx="14.5" cy="13.5" r="1"/></svg>
+        Beta AI Reply
+        <span class="ni-chip-beta" id="nb-beta">BETA</span>
       </div>
 
       <div class="nav-group-label" id="owner-section" style="display:none">Admin</div>
@@ -629,6 +711,216 @@ textarea{resize:vertical;min-height:88px}
           </div>
         </div>
 
+        <!-- ══════ BETA AI AUTO-REPLY ══════ -->
+        <div class="page" id="page-beta-ai">
+          <div class="pg-hdr">
+            <div>
+              <div class="pg-title"><span>Beta AI Auto-Reply</span></div>
+              <div class="pg-sub">Persona-cloned WhatsApp replies powered by Gemini</div>
+            </div>
+            <div class="bai-sse-pill" id="bai-sse-pill"><span class="dot"></span><span id="bai-sse-text">Telemetry Idle</span></div>
+          </div>
+
+          <!-- Master Controls -->
+          <div class="card">
+            <div class="bai-master-row">
+              <div class="bai-toggle-wrap">
+                <label class="bai-switch" aria-label="Enable Beta AI Mode">
+                  <input type="checkbox" id="bai-enabled" onchange="baiToggleEnabled(this.checked)">
+                  <span class="bai-slider"></span>
+                </label>
+                <div>
+                  <div class="c-title" id="bai-master-title">Beta AI Mode is OFF</div>
+                  <div class="c-sub">Toggling ON scans unread DMs &amp; replies in your exact WhatsApp style</div>
+                </div>
+              </div>
+              <div class="bai-actions">
+                <button class="btn btn-prim" id="bai-scan-btn" onclick="baiRunScan()">
+                  <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                  Run Scan Now
+                </button>
+                <button class="btn btn-del" id="bai-stop-btn" onclick="baiEmergencyStop()">
+                  <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                  Emergency Stop
+                </button>
+              </div>
+            </div>
+            <div class="bai-meta-strip">
+              <div class="bai-stat">
+                <div class="bai-stat-v" id="bai-stat-sessions">0</div>
+                <div class="bai-stat-l">Online Sessions</div>
+              </div>
+              <div class="bai-stat">
+                <div class="bai-stat-v" id="bai-stat-tracked">0</div>
+                <div class="bai-stat-l">Tracked Chats</div>
+              </div>
+              <div class="bai-stat">
+                <div class="bai-stat-v" id="bai-stat-unread">0</div>
+                <div class="bai-stat-l">Unread Eligible</div>
+              </div>
+              <div class="bai-stat">
+                <div class="bai-stat-v" id="bai-stat-model" style="font-size:.86rem">gemini-helium</div>
+                <div class="bai-stat-l">Active Model</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Full-Width Animated Live Progress Bar -->
+          <div class="card">
+            <div class="bai-prog-top">
+              <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+                <div class="bai-pct" id="bai-pct">0%</div>
+                <div class="bai-stage idle" id="bai-stage-badge"><span class="bai-stage-dot"></span><span id="bai-stage-text">IDLE</span></div>
+              </div>
+              <div class="bai-counters">
+                <span>Chats: <strong id="bai-chats-count">0 / 0</strong></span>
+                <span>Messages Read: <strong id="bai-msgs-count">0 Msgs</strong></span>
+                <span id="bai-cooldown-wrap" style="display:none;color:var(--amber3)">Cooldown: <strong id="bai-cooldown-val">0s</strong></span>
+              </div>
+            </div>
+            <div class="bai-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bai-bar-track">
+              <div class="bai-bar-fill" id="bai-bar-fill"></div>
+            </div>
+            <div class="bai-prog-foot">
+              <div class="bai-step-text" id="bai-step-text">Idle — waiting for Beta AI trigger.</div>
+              <div class="c-sub" id="bai-current-contact" style="font-family:monospace"></div>
+            </div>
+          </div>
+
+          <!-- Collapsible Configuration Drawer -->
+          <div class="card">
+            <div class="bai-drawer-hdr" id="bai-drawer-hdr" aria-expanded="false" onclick="baiToggleDrawer()">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div class="c-ic violet">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+                </div>
+                <div>
+                  <div class="c-title">Configuration Drawer</div>
+                  <div class="c-sub">Gemini API key, model, persona rules, typing delay &amp; blacklist</div>
+                </div>
+              </div>
+              <svg class="bai-drawer-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+
+            <div class="bai-drawer-body" id="bai-drawer-body">
+              <div class="fg">
+                <div class="fl">Gemini API Key <span class="opt" id="bai-key-status">(Not set)</span></div>
+                <div class="bai-key-row">
+                  <input type="password" id="bai-apikey" placeholder="AIza... (stored locally in config/beta-ai.json)" autocomplete="off">
+                  <button type="button" class="btn" onclick="baiToggleKeyVis()" id="bai-key-vis-btn">Show</button>
+                  <button type="button" class="btn" onclick="baiTestKey()" id="bai-test-btn">Test Key</button>
+                </div>
+                <div id="bai-key-result" style="display:none;margin-top:8px"></div>
+              </div>
+
+              <div class="bai-grid-2">
+                <div class="fg">
+                  <div class="fl">Gemini Model</div>
+                  <select id="bai-model">
+                    <option value="gemini-helium">gemini-helium (Ultra-fast, low-token · Default)</option>
+                    <option value="gemini-4-neon">gemini-4-neon (Balanced speed &amp; tone)</option>
+                    <option value="gemini-4-carbon">gemini-4-carbon (Highest nuance &amp; reasoning)</option>
+                  </select>
+                </div>
+                <div class="fg">
+                  <div class="fl">Target WhatsApp Session</div>
+                  <select id="bai-session">
+                    <option value="">Auto (first online session)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="fg">
+                <div class="fl">Custom Persona Rules <span class="opt">(injected into Gemini system prompt)</span></div>
+                <textarea id="bai-rules" placeholder="Keep replies short, tell people I'm busy studying/working if they ask to call"></textarea>
+              </div>
+
+              <div class="bai-grid-2">
+                <div class="fg">
+                  <div class="fl">Reply Typing Delay <span class="bai-range-val" id="bai-delay-label">6.0s</span></div>
+                  <input type="range" class="bai-range" id="bai-delay" min="3" max="10" step="0.5" value="6" oninput="document.getElementById('bai-delay-label').textContent=Number(this.value).toFixed(1)+'s'">
+                  <div class="c-sub">Human typing simulation scales dynamically with reply length (min 3.5s, max 8s / slider).</div>
+                </div>
+                <div class="bai-grid-2" style="gap:10px">
+                  <div class="fg">
+                    <div class="fl">Max Replies / Batch</div>
+                    <input type="number" id="bai-max-batch" min="1" max="100" value="25">
+                  </div>
+                  <div class="fg">
+                    <div class="fl">Batch Cooldown (s)</div>
+                    <input type="number" id="bai-cooldown" min="0" max="600" value="30">
+                  </div>
+                </div>
+              </div>
+
+              <div class="bai-grid-2" style="margin-bottom:14px">
+                <div class="bai-inline-toggle">
+                  <div>
+                    <div style="font-size:.82rem;font-weight:600;color:var(--text)">Include Group Chats</div>
+                    <div class="c-sub">Default OFF (private DMs only)</div>
+                  </div>
+                  <label class="bai-switch sm">
+                    <input type="checkbox" id="bai-groups">
+                    <span class="bai-slider"></span>
+                  </label>
+                </div>
+                <div class="bai-inline-toggle">
+                  <div>
+                    <div style="font-size:.82rem;font-weight:600;color:var(--text)">Real-Time Auto-Reply</div>
+                    <div class="c-sub">Reply to new messages while ON</div>
+                  </div>
+                  <label class="bai-switch sm">
+                    <input type="checkbox" id="bai-realtime" checked>
+                    <span class="bai-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="fg">
+                <div class="fl">Ignore / Blacklist Contacts <span class="opt">(comma-separated numbers or JIDs)</span></div>
+                <input type="text" id="bai-blacklist" placeholder="94771234567, 94719876543, 120363000000@g.us">
+              </div>
+
+              <button class="btn btn-prim btn-full" id="bai-save-btn" onclick="baiSaveConfig()">
+                <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                Save Configuration
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Activity Feed -->
+          <div class="card">
+            <div class="c-hdr" style="justify-content:space-between;flex-wrap:wrap">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div class="c-ic green">
+                  <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                </div>
+                <div>
+                  <div class="c-title">Live Activity Feed</div>
+                  <div class="c-sub">Last 20 auto-reply actions across your inbox</div>
+                </div>
+              </div>
+              <button class="btn btn-sm" onclick="baiClearLogs()">Clear Feed</button>
+            </div>
+            <div class="bai-table-wrap">
+              <table class="bai-table">
+                <thead>
+                  <tr>
+                    <th style="width:82px">Time</th>
+                    <th style="width:140px">Contact</th>
+                    <th>Incoming</th>
+                    <th>AI Reply</th>
+                    <th style="width:92px">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="bai-logs-body">
+                  <tr><td colspan="5" style="text-align:center;color:var(--text3);padding:28px 12px">No Beta AI activity yet. Toggle Beta AI ON or click <strong>Run Scan Now</strong>.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <!-- ══════ OWNER TOOLS ══════ -->
         <div class="page" id="page-owner">
           <div class="pg-hdr">
@@ -736,10 +1028,11 @@ function navTo(page){
   document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));
   $('page-'+page).classList.add('active');
   const ni=$('nav-'+page);if(ni)ni.classList.add('active');
-  const titles={sessions:'My Bots',connect:'Connect Bot',owner:'Owner Tools'};
+  const titles={sessions:'My Bots',connect:'Connect Bot','beta-ai':'Beta AI Auto-Reply',owner:'Owner Tools'};
   $('topbarTitle').textContent=titles[page]||page;
   currentPage=page;closeSidebar();
   if(page==='sessions')loadSessions();
+  if(page==='beta-ai')baiInit();
 }
 function toggleSidebar(){$('sidebar').classList.toggle('open');$('sbOverlay').classList.toggle('show')}
 function closeSidebar(){$('sidebar').classList.remove('open');$('sbOverlay').classList.remove('show')}
@@ -982,7 +1275,295 @@ async function refresh(){
   const ic=$('refreshIcon');
   if(ic){ic.style.transition='none';ic.style.animation='spinning .6s linear 1'}
   if(currentPage==='sessions')await loadSessions(false);
+  if(currentPage==='beta-ai')await baiLoadStatus();
   setTimeout(()=>{if(ic)ic.style.animation=''},700);
+}
+
+/* ── Beta AI Control Center ── */
+let _baiSource=null;
+let _baiInitialized=false;
+let _baiHasApiKey=false;
+let _baiKeyMasked='';
+
+async function baiInit(){
+  await baiLoadStatus();
+  if(!_baiInitialized){
+    _baiInitialized=true;
+    baiConnectStream();
+  }else if(!_baiSource||_baiSource.readyState===2){
+    baiConnectStream();
+  }
+}
+
+function baiConnectStream(){
+  if(_baiSource){try{_baiSource.close()}catch(_){}}
+  const pill=$('bai-sse-pill'),txt=$('bai-sse-text');
+  try{
+    _baiSource=new EventSource('/api/beta-ai/stream',{withCredentials:true});
+    _baiSource.onopen=()=>{
+      if(pill)pill.classList.add('live');
+      if(txt)txt.textContent='SSE Live';
+    };
+    _baiSource.addEventListener('telemetry',(ev)=>{
+      try{
+        const data=JSON.parse(ev.data);
+        baiRenderTelemetry(data);
+      }catch(_){}
+    });
+    _baiSource.onerror=()=>{
+      if(pill)pill.classList.remove('live');
+      if(txt)txt.textContent='Reconnecting…';
+    };
+  }catch(_){
+    if(pill)pill.classList.remove('live');
+    if(txt)txt.textContent='Stream Unavailable';
+  }
+}
+
+async function baiLoadStatus(){
+  try{
+    const res=await fetch('/api/beta-ai/status',{credentials:'include'});
+    if(res.status===401||res.status===403){window.location.href=_loginRoute;return}
+    const d=await res.json();
+    if(!d.success)return;
+    baiRenderConfig(d.config||{},d.sessions||[]);
+    baiRenderTelemetry(d.telemetry||{});
+  }catch(e){
+    toast('Failed to load Beta AI status','error');
+  }
+}
+
+function baiRenderConfig(cfg,sessions){
+  _baiHasApiKey=!!cfg.hasApiKey;
+  _baiKeyMasked=cfg.apiKeyMasked||'';
+  $('bai-enabled').checked=!!cfg.enabled;
+  $('bai-master-title').textContent=cfg.enabled?'Beta AI Mode is ON':'Beta AI Mode is OFF';
+  $('nb-beta').textContent=cfg.enabled?'ON':'BETA';
+  $('bai-model').value=cfg.model||'gemini-helium';
+  $('bai-stat-model').textContent=cfg.model||'gemini-helium';
+  $('bai-rules').value=cfg.customRules||'';
+  const delay=Number(cfg.replyDelaySec)||6;
+  $('bai-delay').value=delay;
+  $('bai-delay-label').textContent=delay.toFixed(1)+'s';
+  $('bai-max-batch').value=cfg.maxRepliesPerBatch||25;
+  $('bai-cooldown').value=cfg.batchCooldownSec!==undefined?cfg.batchCooldownSec:30;
+  $('bai-groups').checked=!!cfg.includeGroups;
+  $('bai-realtime').checked=cfg.realTimeEnabled!==false;
+  $('bai-blacklist').value=cfg.blacklist||'';
+
+  const keyStat=$('bai-key-status');
+  if(cfg.hasApiKey){
+    keyStat.textContent=`(Saved · ${cfg.apiKeySource==='env'?'ENV':'Dashboard'} · ${cfg.apiKeyMasked||'configured'})`;
+    $('bai-apikey').value='';
+    $('bai-apikey').placeholder=`Saved (${cfg.apiKeyMasked||'configured'}) — paste new key to replace`;
+  }else{
+    keyStat.textContent='(Not set)';
+    $('bai-apikey').placeholder='AIza... (stored locally in config/beta-ai.json)';
+  }
+
+  const sel=$('bai-session');
+  if(Array.isArray(sessions)){
+    const cur=cfg.sessionId||'';
+    sel.innerHTML='<option value="">Auto (first online session)</option>'+
+      sessions.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} ${s.online?'● Online':'○ Offline'} (${esc(s.ownerNumber||s.id.slice(0,12))})</option>`).join('');
+    sel.value=cur;
+  }
+}
+
+function baiRenderTelemetry(t){
+  const pct=Math.max(0,Math.min(100,Math.round(Number(t.percentage)||0)));
+  const st=String(t.status||'IDLE').toUpperCase();
+  const stCls=st.toLowerCase();
+  const active=['SCANNING','READING','THINKING','TYPING'].includes(st);
+
+  $('bai-pct').textContent=pct+'%';
+  $('bai-bar-track').setAttribute('aria-valuenow',String(pct));
+  const fill=$('bai-bar-fill');
+  fill.style.width=pct+'%';
+  fill.classList.toggle('is-active',active);
+  fill.classList.toggle('is-complete',st==='COMPLETED'||(st==='SENT'&&pct===100));
+  fill.classList.toggle('is-error',st==='ERROR');
+
+  const badge=$('bai-stage-badge');
+  badge.className='bai-stage '+stCls;
+  $('bai-stage-text').textContent=st;
+
+  $('bai-chats-count').textContent=`${t.processedChats||0} / ${t.totalChats||0}`;
+  $('bai-msgs-count').textContent=`${t.totalMessages||0} Msgs`;
+  $('bai-step-text').textContent=t.currentStepText||'Idle — waiting for Beta AI trigger.';
+  $('bai-current-contact').textContent=t.currentContact?`[${t.currentContact}]`:'';
+
+  $('bai-stat-sessions').textContent=t.activeSessionsCount??0;
+  $('bai-stat-tracked').textContent=t.trackedChats??0;
+  $('bai-stat-unread').textContent=t.unreadChatCount??0;
+  if(t.model)$('bai-stat-model').textContent=t.model;
+
+  if(typeof t.enabled==='boolean'){
+    $('bai-enabled').checked=t.enabled;
+    $('bai-master-title').textContent=t.enabled?'Beta AI Mode is ON':'Beta AI Mode is OFF';
+    $('nb-beta').textContent=t.enabled?'ON':'BETA';
+  }
+
+  const cd=Number(t.batchCooldownRemainingSec)||0;
+  $('bai-cooldown-wrap').style.display=cd>0?'':'none';
+  if(cd>0)$('bai-cooldown-val').textContent=cd+'s';
+
+  baiRenderLogs(Array.isArray(t.recentLogs)?t.recentLogs:[]);
+}
+
+function baiRenderLogs(logs){
+  const body=$('bai-logs-body');
+  if(!logs.length){
+    body.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:28px 12px">No Beta AI activity yet. Toggle Beta AI ON or click <strong>Run Scan Now</strong>.</td></tr>';
+    return;
+  }
+  body.innerHTML=logs.map(l=>{
+    const dt=l.timestamp?new Date(l.timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+    const st=String(l.status||'Sent');
+    const stCls=st.toLowerCase();
+    const replyHtml=l.reply
+      ?esc(l.reply)+(l.latencyMs?`<div style="font-size:.66rem;color:var(--text3);margin-top:3px">${esc(l.model||'')} · ${l.latencyMs}ms</div>`:'')
+      :(l.error?`<span style="color:#f87171">${esc(l.error)}</span>`:'<span style="color:var(--text3)">—</span>');
+    return `<tr>
+      <td style="font-family:monospace;font-size:.7rem;white-space:nowrap;color:var(--text3)">${esc(dt)}</td>
+      <td><div style="font-weight:600;color:var(--text)">${esc(l.contact||'Unknown')}</div>${l.incomingCount?`<div style="font-size:.66rem;color:var(--text3)">${l.incomingCount} unread msg${l.incomingCount===1?'':'s'}</div>`:''}</td>
+      <td class="bai-snippet">${esc(l.incomingSnippet||'—')}</td>
+      <td class="bai-snippet" style="color:var(--text)">${replyHtml}</td>
+      <td><span class="bai-badge ${stCls}">${esc(st)}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function baiToggleDrawer(){
+  const hdr=$('bai-drawer-hdr'),body=$('bai-drawer-body');
+  const open=hdr.getAttribute('aria-expanded')==='true';
+  hdr.setAttribute('aria-expanded',String(!open));
+  body.classList.toggle('open',!open);
+}
+
+function baiToggleKeyVis(){
+  const inp=$('bai-apikey'),btn=$('bai-key-vis-btn');
+  const isPw=inp.type==='password';
+  inp.type=isPw?'text':'password';
+  btn.textContent=isPw?'Hide':'Show';
+}
+
+function baiCollectFormConfig(){
+  const rawKey=$('bai-apikey').value.trim();
+  const payload={
+    model:$('bai-model').value,
+    sessionId:$('bai-session').value,
+    customRules:$('bai-rules').value,
+    replyDelaySec:Number($('bai-delay').value)||6,
+    maxRepliesPerBatch:Number($('bai-max-batch').value)||25,
+    batchCooldownSec:Number($('bai-cooldown').value)||0,
+    includeGroups:$('bai-groups').checked,
+    realTimeEnabled:$('bai-realtime').checked,
+    blacklist:$('bai-blacklist').value
+  };
+  if(rawKey)payload.apiKey=rawKey;
+  return payload;
+}
+
+async function baiSaveConfig(){
+  const btn=$('bai-save-btn');
+  btn.disabled=true;
+  try{
+    const res=await fetch('/api/beta-ai/config',{
+      method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',
+      body:JSON.stringify({...baiCollectFormConfig(),autoScan:false})
+    });
+    const d=await res.json();
+    if(d.success){
+      baiRenderConfig(d.config);
+      if(d.telemetry)baiRenderTelemetry(d.telemetry);
+      toast('Beta AI configuration saved','success');
+    }else toast(d.message||'Failed to save config','error');
+  }catch(e){toast('Network error saving config','error')}
+  finally{btn.disabled=false}
+}
+
+async function baiToggleEnabled(checked){
+  try{
+    const res=await fetch('/api/beta-ai/config',{
+      method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',
+      body:JSON.stringify({enabled:checked})
+    });
+    const d=await res.json();
+    if(d.success){
+      baiRenderConfig(d.config);
+      if(d.telemetry)baiRenderTelemetry(d.telemetry);
+      toast(checked?'Beta AI ON — scanning inbox…':'Beta AI Mode disabled',checked?'success':'info');
+    }else{
+      $('bai-enabled').checked=!checked;
+      toast(d.message||'Failed to toggle Beta AI','error');
+    }
+  }catch(e){
+    $('bai-enabled').checked=!checked;
+    toast('Network error toggling Beta AI','error');
+  }
+}
+
+async function baiTestKey(){
+  const btn=$('bai-test-btn'),out=$('bai-key-result');
+  btn.disabled=true;btn.textContent='Testing…';
+  out.style.display='none';
+  try{
+    const apiKey=$('bai-apikey').value.trim();
+    const model=$('bai-model').value;
+    const res=await fetch('/api/beta-ai/test-key',{
+      method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',
+      body:JSON.stringify({apiKey:apiKey||undefined,model})
+    });
+    const d=await res.json();
+    out.style.display='flex';
+    if(d.success){
+      out.className='alert alert-ok';
+      out.innerHTML=`<span>✅ Key verified with <strong>${esc(d.model)}</strong> in <strong>${d.latencyMs}ms</strong> (reply: "${esc(d.sample)}")</span>`;
+      toast('Gemini API key verified!','success');
+    }else{
+      out.className='alert alert-err';
+      out.innerHTML=`<span>${esc(d.message||'Key test failed')}</span>`;
+      toast('API key test failed','error');
+    }
+  }catch(e){
+    out.style.display='flex';out.className='alert alert-err';
+    out.innerHTML='<span>Network error testing API key.</span>';
+  }finally{btn.disabled=false;btn.textContent='Test Key'}
+}
+
+async function baiRunScan(){
+  const btn=$('bai-scan-btn');
+  btn.disabled=true;
+  try{
+    const res=await fetch('/api/beta-ai/scan',{
+      method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',
+      body:JSON.stringify({force:true})
+    });
+    const d=await res.json();
+    if(d.telemetry)baiRenderTelemetry(d.telemetry);
+    if(d.success)toast(d.message||'Scan started!','success');
+    else toast(d.message||'Unable to start scan','warn');
+  }catch(e){toast('Network error starting scan','error')}
+  finally{btn.disabled=false}
+}
+
+async function baiEmergencyStop(){
+  try{
+    const res=await fetch('/api/beta-ai/stop',{method:'POST',credentials:'include'});
+    const d=await res.json();
+    if(d.telemetry)baiRenderTelemetry(d.telemetry);
+    toast(d.message||'Emergency stop sent','warn');
+  }catch(e){toast('Network error stopping engine','error')}
+}
+
+async function baiClearLogs(){
+  try{
+    const res=await fetch('/api/beta-ai/logs/clear',{method:'POST',credentials:'include'});
+    const d=await res.json();
+    if(d.telemetry)baiRenderTelemetry(d.telemetry);
+    toast('Activity feed cleared','info',2000);
+  }catch(_){}
 }
 
 /* ── Init ── */
